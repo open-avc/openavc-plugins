@@ -50,7 +50,7 @@
     },
     "streamdeck": {
       "files": {
-        "control_surfaces/streamdeck/README.md": "68987d43e9cd46d9a903c166097aa896007e2290ab473ebb45187dc7aad3e378",
+        "control_surfaces/streamdeck/README.md": "6877f61477f064d1b098914793a9e7eb11f0b8f221082769a8209c37913bcd68",
         "control_surfaces/streamdeck/brightness.py": "6a248b28e1ce5b7df751cadab717941fd98d5bb51f73dec2ba9d235323c0173f",
         "control_surfaces/streamdeck/conditions.py": "3c68d5927b531ae58e514bea7eb357161b52dfe732d8a33ab9fb08834e70e2e6",
         "control_surfaces/streamdeck/config_check.py": "a88ec80d33708a8bcb37a1e9c587709ebfbc1384d7ff1a68fb7688fd17ef3eea",
@@ -66,7 +66,7 @@
         "control_surfaces/streamdeck/fonts/lucide.ttf": "0ff17e4ce16364d2dae72689336262960e7d5067cfcdb07ca283465a2a34af48",
         "control_surfaces/streamdeck/key_entries.py": "73a0cdea0925fd783a02cddbbb262abb81e6c08cd0f1f46fa7a3621200c8d710",
         "control_surfaces/streamdeck/layouts.py": "4dd1a09f9d04e51bfa0ce66892b03676301be8d18ea407e51f06e4773c70d6dc",
-        "control_surfaces/streamdeck/looks.py": "d9b0f263ff5a0330fd7bbf26a33b3cdbd84f087b34dc4b7af5381d421a3bc281",
+        "control_surfaces/streamdeck/looks.py": "eead0609954c826f29db1db7fff6415be21fbb34c9f517c9829a7b074f17c0d5",
         "control_surfaces/streamdeck/macro_marks.py": "2bcdf33a8626defea4a088036b1fd2b445f7c4735bde6adeb8fddc421c5f001e",
         "control_surfaces/streamdeck/net_deck.py": "bc8b366f9a2edf9ac7659af96c7085fa38610c796378fe00e6ea8c5774698a38",
         "control_surfaces/streamdeck/pages.py": "8af0d49a3cc6928f38648bfeb9c82ef7e4a166355a19051bf1619e4e74525bdb",

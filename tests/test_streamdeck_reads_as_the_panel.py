@@ -30,6 +30,7 @@ and skip without one; CI runs them on a fresh clone of the platform.
 
 import asyncio
 import json
+import math
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -47,6 +48,7 @@ if str(REPO_ROOT) not in sys.path:
 
 try:
     from openavc.core import condition_eval
+    from openavc.core.monitors import as_number
     from openavc.core.ui_events import resolve_press
     from openavc.drivers.spec import CHILD_RESERVED_PROPS, PLATFORM_DEVICE_KEYS
     from openavc.ui import reading_offline as platform_offline
@@ -409,3 +411,34 @@ def test_a_key_away_from_its_device_draws_its_own_look():
     assert looks.styled(feedback, "on", _OWN, offline=True) == _OWN
     assert looks.styled(_two_state(True), "on", _OWN, offline=True) == _OWN
 
+
+# ──── a meter ────
+
+#: Every kind of value a reading can arrive as, spelled every way the
+#: platform's number rule has to decide (its monitors and a panel's meter).
+_METER_READINGS = [
+    0, 1, -1, 40, 0.5, -0.04, 1e21, -1e-9, 1.0, float("inf"), float("nan"),
+    "55", " 7 ", "\t7\n", ".5", "5.", "1e3", "1E-3", "-20", "+3", "-.5", "007",
+    "", " ", "abc", "0x10", "inf", "Infinity", "-Infinity", "nan", "NaN", "1,000", "1_000",
+    "5 dB", "1e", "e3", ".", "+", "--5", "1.2.3",
+    True, False, None, [], {}, [5], {"v": 5},
+]
+
+
+def _panel_reads_a_number(value):
+    """What a panel's meter takes for a number: the platform's monitors'
+    rule, and a finite one."""
+    number = as_number(value)
+    return number is not None and math.isfinite(number)
+
+
+def test_a_key_meter_draws_only_for_a_reading_the_platform_reads_as_a_number():
+    apart = [
+        value for value in _METER_READINGS
+        if (looks.meter_fill({}, value) is not None) is not _panel_reads_a_number(value)
+    ]
+    assert apart == []
+
+
+def test_a_meter_draws_nothing_for_a_boolean_or_a_number_that_is_not_finite():
+    assert [looks.meter_fill({}, value) for value in (True, "nan", "inf", "1_000")] == [None] * 4

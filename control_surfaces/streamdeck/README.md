@@ -138,7 +138,7 @@ The small info screen between the touch keys is configured by clicking it in the
 
 Any LCD key can carry live data: pick a **value from state** (with an optional unit) to render under the label, make the **label itself live**, and add a **meter** bar along the key's bottom edge with warning colors at thresholds. On a Stream Deck XL that turns a page into a room dashboard -- mic levels, temperatures, source names -- while every key still fires its actions.
 
-A value is written as a touch panel writes it (`true`, and `1` for 1.0). Before the device reports, the value line reads `--` (`-- dB` with a unit) and the meter draws nothing.
+A value is written as a touch panel writes it (`true`, and `1` for 1.0). Before the device reports, the value line reads `--` (`-- dB` with a unit) and the meter draws nothing; a meter also draws nothing for a reading that is not a number.
 
 ### When a Device Is Away
 

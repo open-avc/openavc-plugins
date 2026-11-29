@@ -31,7 +31,7 @@ are here" under a macro's mark as well; drawing them is the plugin's.
 
 from dataclasses import dataclass
 
-from .conditions import coerce_numeric, match_key, same_value, value_words
+from .conditions import as_number, coerce_numeric, match_key, same_value, value_words
 from .macro_marks import MARK_COLORS
 
 METER_DEFAULT_COLOR = "#8ab493"
@@ -124,13 +124,15 @@ def meter_fill(meter, raw_value, bounds_source=None):
     A meter draws when enabled (``"meter": {}`` or ``true``), or on its own
     when the surrounding adjust or drag_adjust declares both bounds, so a
     volume dial gets a level bar with no extra config. ``"meter": false``
-    never draws, and neither does a value that is no number. Color: the
-    highest ``thresholds`` entry the value reaches, else ``color``, else the
-    accent default.
+    never draws, and neither does a reading that is no number to the
+    platform (``as_number``: a boolean, "nan", "inf" and "1_000" are none),
+    as a touch panel's meter draws none for one. Color: the highest
+    ``thresholds`` entry the value reaches, else ``color``, else the accent
+    default.
     """
     if not _draws(meter, bounds_source):
         return None
-    value = coerce_numeric(raw_value)
+    value = as_number(raw_value)
     if value is None:
         return None
     minimum, maximum = meter_bounds(meter, bounds_source)
