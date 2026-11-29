@@ -271,11 +271,54 @@ async def test_eval_condition_all_and():
 
 
 @pytest.mark.asyncio
-async def test_eval_condition_empty_groups_match_panel():
+async def test_eval_condition_empty_groups_ask_nothing_as_on_the_panel():
+    """A group with no condition in it asks nothing, so a block with only
+    that is a condition with no key, which is false: the panel hides the
+    same control."""
     plugin, _ = _make_plugin()
-    # Mirrors panel.js: every([]) is True, some([]) is False.
-    assert await plugin._eval_condition({"all": []}) is True
+    assert await plugin._eval_condition({"all": []}) is False
     assert await plugin._eval_condition({"any": []}) is False
+
+
+@pytest.mark.asyncio
+async def test_eval_condition_a_key_beside_a_group_holds_when_both_do():
+    plugin, state = _make_plugin()
+    state.set("var.a", "yes", source="test")
+    state.set("var.b", "yes", source="test")
+    for group in ("any", "all"):
+        cond = {"key": "var.a", "value": "yes", group: [{"key": "var.b", "value": "yes"}]}
+        assert await plugin._eval_condition(cond) is True
+        assert await plugin._eval_condition({**cond, "value": "no"}) is False
+        assert await plugin._eval_condition(
+            {**cond, group: [{"key": "var.b", "value": "no"}]}
+        ) is False
+
+
+@pytest.mark.asyncio
+async def test_eval_condition_both_groups_must_hold():
+    plugin, state = _make_plugin()
+    state.set("var.a", "yes", source="test")
+    state.set("var.b", "no", source="test")
+    every = [{"key": "var.a", "value": "yes"}]
+    one_of = [{"key": "var.b", "value": "yes"}, {"key": "var.b", "value": "no"}]
+    assert await plugin._eval_condition({"all": every, "any": one_of}) is True
+    assert await plugin._eval_condition({"all": every, "any": one_of[:1]}) is False
+    assert await plugin._eval_condition(
+        {"all": [{"key": "var.a", "value": "no"}], "any": one_of}
+    ) is False
+
+
+@pytest.mark.asyncio
+async def test_eval_condition_reads_a_block_inside_a_group_as_a_block():
+    """The deck reads a group's condition that is itself a block the same way,
+    at any depth."""
+    plugin, state = _make_plugin()
+    state.set("var.a", "yes", source="test")
+    state.set("var.b", "yes", source="test")
+    inner = {"key": "var.a", "value": "yes", "any": [{"key": "var.b", "value": "yes"}]}
+    assert await plugin._eval_condition({"all": [inner]}) is True
+    state.set("var.b", "no", source="test")
+    assert await plugin._eval_condition({"all": [inner]}) is False
 
 
 @pytest.mark.asyncio
@@ -3928,7 +3971,6 @@ def test_validate_config_has_nothing_to_say_about_what_the_view_writes():
     typed = _configurator_config()
     typed["touchscreen"]["zones"][0].update({"x": -40, "w": 0})
     typed["network_decks"][0]["port"] = 70000
-    typed["auto_page"][1]["when"]["operator"] = ""
     assert StreamDeckPlugin.validate_config(typed) == []
 
 
@@ -4253,6 +4295,22 @@ _EXACT = [
     ('visible_when operator not text', _set(["buttons", 0, "bindings", "visible_when"], {"key": "var.on", "operator": ["eq"]}),
      [
          'buttons[0].bindings.visible_when: operator list is not one the deck knows (eq, ne, gt, lt, gte, lte, truthy, falsy), so the key stays hidden.',
+     ]),
+    ('visible_when operator null', _set(["buttons", 0, "bindings", "visible_when"], {"key": "var.on", "operator": None}),
+     [
+         'buttons[0].bindings.visible_when: operator is blank, so the key stays hidden.',
+     ]),
+    ('visible_when operator blank in a group', _set(["buttons", 0, "bindings", "visible_when"], {"any": [{"key": "var.on", "operator": " "}]}),
+     [
+         'buttons[0].bindings.visible_when.any[0]: operator is blank, so the key stays hidden.',
+     ]),
+    ('visible_when operator left out', _set(["buttons", 0, "bindings", "visible_when"], {"key": "var.on", "value": True}),
+     []),
+    ('visible_when key beside both groups', _set(["buttons", 0, "bindings", "visible_when"], {"key": "var.on", "all": [{"key": "var.a"}], "any": [{"key": "var.b"}]}),
+     []),
+    ('auto_page when operator blank', _set(["auto_page", 0, "when", "operator"], ""),
+     [
+         'auto_page[0].when: operator is blank, so it never matches.',
      ]),
     ('several problems on one button', _set(["buttons", 0], {"index": "a", "page": "b", "label_source": 1, "bindings": {"press": [{"action": "x"}], "feedback": [], "visible_when": 3}}),
      [

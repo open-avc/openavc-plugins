@@ -209,10 +209,30 @@ def _action_list_problems(value, path):
 # ──── Conditions ────
 
 
-def _unknown_operator(operator):
-    if operator in (None, ""):
+def _blank_operator(cond):
+    """An operator written as null, or as text with nothing in it, which the
+    deck reads as no operator. One left out reads as eq."""
+    if "operator" not in cond:
         return False
+    operator = cond["operator"]
+    return operator is None or (isinstance(operator, str) and not operator.strip())
+
+
+def _unknown_operator(operator):
     return not isinstance(operator, str) or operator not in KNOWN_OPERATORS
+
+
+def _operator_problems(cond, path, consequence):
+    """What the deck makes of a condition's operator, when it cannot read it."""
+    if _blank_operator(cond):
+        return [f"{path}: operator is blank, so {consequence}."]
+    operator = cond.get("operator", "eq")
+    if _unknown_operator(operator):
+        return [
+            f"{path}: operator {_shown(operator)} is not one the deck knows "
+            f"(eq, ne, gt, lt, gte, lte, truthy, falsy), so {consequence}."
+        ]
+    return []
 
 
 def _group_problems(cond, group, path, consequence):
@@ -232,12 +252,7 @@ def _condition_problems(cond, path, consequence):
     problems += _group_problems(cond, "any", path, consequence)
     if _is_set_but_not(cond.get("key"), str):
         problems.append(f"{path}.key is not a state key, so {consequence}.")
-    operator = cond.get("operator")
-    if _unknown_operator(operator):
-        problems.append(
-            f"{path}: operator {_shown(operator)} is not one the deck knows "
-            f"(eq, ne, gt, lt, gte, lte, truthy, falsy), so {consequence}."
-        )
+    problems += _operator_problems(cond, path, consequence)
     return problems
 
 

@@ -15,7 +15,13 @@ vendored modules: which dependency strings the installer takes
 The Stream Deck keeps a copy of the platform's condition rule too
 (``control_surfaces/streamdeck/conditions.py``), and its operator spellings
 are the platform's: every operator and every other spelling of one, so a
-spelling the platform takes works on a deck as well.
+spelling the platform takes works on a deck as well. A block of conditions
+(both groups, or a key beside a group) means on a deck what it means on the
+platform: every part present holds, over the ``blocks`` of the platform's
+``tests/fixtures/condition_parity_cases.json``. The one case the deck answers
+apart is named in ``DECK_COMPARES_APART``: it turns on how one value is
+compared with another, where the deck's copy still differs (its docstring
+says how).
 
 It keeps a copy of the touch panel's press timings as well
 (``control_surfaces/streamdeck/press_timing.py``): the defaults are the
@@ -28,6 +34,7 @@ and skip without one. CI runs them on a fresh clone of the platform, where that
 skip fails the run (tests/conftest.py).
 """
 
+import asyncio
 import json
 import shutil
 import subprocess
@@ -155,3 +162,41 @@ def test_a_deck_key_reads_each_timing_the_way_the_panel_does():
             for raw in _TIMING_CASES
         ]
         assert deck == panel[field], f"{field} over {_TIMING_CASES}"
+
+
+# ──── a block of conditions ────
+
+#: The platform's blocks the deck answers apart, each for a reason in its
+#: comparison of one value with another, not in how it reads a block: two
+#: words compare exactly on a deck, apart from case on the platform.
+DECK_COMPARES_APART = {"text compares apart from case in a group"}
+
+
+def _platform_blocks():
+    corpus = PLATFORM_ROOT / "tests" / "fixtures" / "condition_parity_cases.json"
+    return json.loads(corpus.read_text(encoding="utf-8"))["blocks"]
+
+
+def _deck_reads(case):
+    """The deck's answer for one of the platform's blocks."""
+    state = case["state"]
+
+    async def state_get(key):
+        return state.get(key)
+
+    return asyncio.run(deck_conditions.eval_condition(case["block"], state_get, lambda *_a, **_k: None))
+
+
+@pytest.mark.parametrize("case", _platform_blocks(), ids=lambda c: c["name"])
+def test_a_deck_reads_a_block_of_conditions_as_the_platform_does(case):
+    """What a key's visible_when shows: the platform's answer for a reader that
+    shows or hides, where it gives one apart from a reader that acts."""
+    platform = case.get("surface", case["expected"])
+    if case["name"] in DECK_COMPARES_APART:
+        assert _deck_reads(case) is not platform
+    else:
+        assert _deck_reads(case) is platform
+
+
+def test_each_block_the_deck_answers_apart_is_one_of_the_platforms():
+    assert DECK_COMPARES_APART <= {case["name"] for case in _platform_blocks()}

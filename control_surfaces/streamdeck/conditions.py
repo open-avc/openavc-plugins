@@ -1,8 +1,16 @@
 """
 The condition rule a deck's ``visible_when``, ``auto_page`` and
 ``auto_brightness`` entries are judged by. A condition is one
-``{key, operator, value}`` test, or ``{all: [...]}`` (every one true; an
-empty list is true) or ``{any: [...]}`` (at least one true) of them.
+``{key, operator, value}`` test, or a block with an ``all`` group, an
+``any`` group or both, with or without a key of its own beside them. A block
+holds when every part present holds: its own key's comparison, each
+condition in ``all`` and at least one in ``any``. A group counts when it is
+a list holding a condition; anything else in it is passed over, and a group
+with none asks nothing, so ``{all: []}`` alone is a condition with no key,
+which is false. That is the platform's ``block_holds``, held to the
+platform's own cases by tests/test_validate_matches_platform.py. A condition
+inside a group may itself be a block, read the same way at any depth, which
+the platform's readers do not take.
 
 A copy of the platform's rule (openavc/core/condition_eval.py), kept here so
 the plugin does not reach into platform internals. The two differ: the
@@ -171,21 +179,21 @@ async def _any_true(children, state_get, log):
     return False
 
 
-async def eval_condition(cond, state_get, log):
-    """Whether a condition holds, reading state through ``state_get``.
+#: A block's groups, in the order they are read: ``all`` holds when every
+#: condition in it does, ``any`` when at least one does.
+_GROUPS = (("all", _all_true), ("any", _any_true))
 
-    ``all`` is read first and decides alone when it is a list, then ``any``,
-    then the condition's own key. No key, or not a condition at all, is
-    false; an unknown operator is false and goes to ``log`` at debug.
-    """
-    if not isinstance(cond, dict):
-        return False
-    all_list = cond.get("all")
-    if isinstance(all_list, list):
-        return await _all_true(all_list, state_get, log)
-    any_list = cond.get("any")
-    if isinstance(any_list, list):
-        return await _any_true(any_list, state_get, log)
+
+def _group_conditions(group):
+    """The conditions in one group: the objects in it, when it is a list."""
+    if not isinstance(group, list):
+        return []
+    return [child for child in group if isinstance(child, dict)]
+
+
+async def _key_holds(cond, state_get, log):
+    """Whether a condition's own key compares as it says. No key is false; an
+    unknown operator is false and goes to ``log`` at debug."""
     key = cond.get("key")
     if not key:
         return False
@@ -198,6 +206,26 @@ async def eval_condition(cond, state_get, log):
     except ValueError:
         log(f"Ignoring unknown condition operator {cond.get('operator')!r}", level="debug")
         return False
+
+
+async def eval_condition(cond, state_get, log):
+    """Whether a condition holds, reading state through ``state_get``: every
+    part present (the module docstring). Not a condition at all is false."""
+    if not isinstance(cond, dict):
+        return False
+    groups = [
+        (combine, children)
+        for name, combine in _GROUPS
+        if (children := _group_conditions(cond.get(name)))
+    ]
+    if not groups:
+        return await _key_holds(cond, state_get, log)
+    if cond.get("key") not in (None, "") and not await _key_holds(cond, state_get, log):
+        return False
+    for combine, children in groups:
+        if not await combine(children, state_get, log):
+            return False
+    return True
 
 
 def reads_as_on(value, expected=None):
