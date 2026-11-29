@@ -22,7 +22,12 @@ platform's own functions:
 - a live value: spelled as the platform spells one for the panel
   (``value_words``: ``true``, ``1``), and ``--`` before the device reports;
 - a device that is away: the platform's ``reading_offline`` with no press
-  that wakes it, over every presence word and every shape of key.
+  that wakes it, over every presence word and every shape of key;
+- a meter: drawn only for a reading the platform's number rule reads as a
+  number (``monitors.as_number``, finite);
+- a live value's shown decimals: the count read as the panel's
+  ``boundedNumber`` reads ``display_decimals`` and the value written as its
+  label's ``printedValue`` writes it, both run under node.
 
 They need an OpenAVC checkout (found the way ``_platform_root.py`` describes)
 and skip without one; CI runs them on a fresh clone of the platform.
@@ -31,6 +36,8 @@ and skip without one; CI runs them on a fresh clone of the platform.
 import asyncio
 import json
 import math
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -56,6 +63,7 @@ except ModuleNotFoundError:
     pytest.skip("openavc repo not available as sibling directory", allow_module_level=True)
 
 from control_surfaces.streamdeck import conditions as deck_conditions  # noqa: E402
+from control_surfaces.streamdeck import decimals  # noqa: E402
 from control_surfaces.streamdeck import looks  # noqa: E402
 from control_surfaces.streamdeck import reading_offline as deck_offline  # noqa: E402
 from control_surfaces.streamdeck import watch_keys  # noqa: E402
@@ -443,3 +451,74 @@ def test_a_key_meter_draws_only_for_a_reading_the_platform_reads_as_a_number():
 
 def test_a_meter_draws_nothing_for_a_boolean_or_a_number_that_is_not_finite():
     assert [looks.meter_fill({}, value) for value in (True, "nan", "inf", "1_000")] == [None] * 4
+
+
+# ──── a live value's shown decimals ────
+
+_ABSENT = "<absent>"
+#: Decimal counts as a config may hold them: none, the schema's range and past
+#: it at both ends, a fraction (rounded as JavaScript rounds), text in every
+#: form JavaScript's Number() reads (a blank is 0) and some it does not, and a
+#: boolean (Number() reads true as 1).
+_DECIMALS = [
+    _ABSENT, None, 0, 1, 2, 3, 6, 20, 21, 25, -1, -3, 0.4, 0.5, 1.5, 2.5, -0.5, 19.5, 20.4,
+    "", " ", "2", " 3 ", "+1", "1.", ".5", "2e0", "0x2", "0o3", "0b1", "-0x2", "abc", "1_0",
+    "Infinity", "-Infinity", "nan", "1e999", True, False,
+]
+#: Values a live value can hold: numbers that round on a tie either way,
+#: float32 readings, negatives that round to zero, large and tiny ones, and
+#: values that are no number (printed as their words).
+_PRINTED = [
+    0, 1, -1, 0.5, 1.5, 2.5, -0.5, -2.5, 0.125, 0.375, 1.005, 2.675, 0.06000000238418579,
+    -0.001, -0.0, 123.456, 1e20, 1e-7, 5e-324, 99.995, -99.995, 1e15 + 0.5, 42,
+    "0.123", "abc", "", True, False,
+]
+_DECIMAL_COUNTS = [None, 0, 1, 2, 3, 6, 20]
+
+_PANEL_DECIMALS_SCRIPT = """
+const { boundedNumber } = await import(process.argv[1]);
+const { printedValue } = await import(process.argv[2]);
+const { readFileSync } = await import('node:fs');
+const corpus = JSON.parse(readFileSync(0, 'utf8'));
+const bounded = corpus.decimals.map((raw) =>
+    boundedNumber('UIElement', 'display_decimals', raw === '<absent>' ? undefined : raw));
+const printed = corpus.values.map((value) => corpus.counts.map((count) => printedValue(value, count)));
+console.log(JSON.stringify({ bounded, printed }));
+"""
+
+
+@pytest.fixture(scope="module")
+def panel_decimals():
+    if shutil.which("node") is None:
+        pytest.skip("node not installed")
+    modules = PLATFORM_ROOT / "openavc" / "web" / "panel" / "modules"
+    corpus = json.dumps({"decimals": _DECIMALS, "values": _PRINTED, "counts": _DECIMAL_COUNTS})
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", _PANEL_DECIMALS_SCRIPT,
+         (modules / "project_values.js").as_uri(), (modules / "label.js").as_uri()],
+        input=corpus, capture_output=True, text=True, timeout=60,
+    )
+    assert proc.returncode == 0, proc.stderr
+    return json.loads(proc.stdout)
+
+
+def test_a_deck_reads_shown_decimals_as_the_panel_does(panel_decimals):
+    deck = [decimals.display_decimals(None if raw == _ABSENT else raw) for raw in _DECIMALS]
+    assert deck == panel_decimals["bounded"], list(zip(_DECIMALS, deck, panel_decimals["bounded"]))
+
+
+def test_a_deck_prints_a_value_with_its_decimals_as_the_panel_does(panel_decimals):
+    apart = [
+        (value, count, mine, theirs)
+        for value, row in zip(_PRINTED, panel_decimals["printed"], strict=True)
+        for count, theirs in zip(_DECIMAL_COUNTS, row, strict=True)
+        if (mine := decimals.printed_value(value, count)) != theirs
+    ]
+    assert apart == []
+
+
+def test_a_float32_reading_is_rounded_to_its_shown_decimals():
+    assert looks.value_line(0.06000000238418579, "A", 2) == "0.06 A"
+    assert looks.value_line(1.5, "", 0) == "2"
+    assert looks.value_line("2.10", "", 1) == "2.10"
+    assert looks.value_line(None, "dB", 1) == "-- dB"

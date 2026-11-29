@@ -32,6 +32,7 @@ are here" under a macro's mark as well; drawing them is the plugin's.
 from dataclasses import dataclass
 
 from .conditions import as_number, coerce_numeric, match_key, same_value, value_words
+from .decimals import printed_value
 from .macro_marks import MARK_COLORS
 
 METER_DEFAULT_COLOR = "#8ab493"
@@ -96,12 +97,13 @@ def plain(color):
 NO_READING = "--"
 
 
-def value_line(raw_value, unit):
-    """The text a live value shows: the value as the touch panel spells it
-    (``value_words``: ``true``, ``1`` for 1.0), or ``--`` for a reading that
+def value_line(raw_value, unit, places=None):
+    """The text a live value shows: the value as the touch panel's label
+    writes it (``value_words``: ``true``, ``1`` for 1.0; a number at
+    ``places`` decimals when set, decimals.py), or ``--`` for a reading that
     has not arrived, then the unit after a space, but a percent sign right
     after the number."""
-    words = NO_READING if raw_value is None else value_words(raw_value)
+    words = NO_READING if raw_value is None else printed_value(raw_value, places)
     unit = str(unit or "")
     if not unit:
         return words

@@ -318,6 +318,25 @@ async def test_a_fixed_value_wins_over_a_live_one_and_takes_no_unit_or_meter():
 
 
 @pytest.mark.asyncio
+async def test_a_live_value_shows_its_decimals_on_a_key_a_zone_and_a_dial_readout():
+    """A float32 reading rounded to the decimals set beside its unit, as on a
+    touch panel label; text and an unset count are written as they are."""
+    from control_surfaces.streamdeck.dials import dial_zone
+
+    plugin, state = _plugin()
+    _set(state, {"var.amps": 0.06000000238418579, "var.fw": "2.10"})
+    key = {"value_source": "var.amps", "unit": "A", "display_decimals": 2}
+    assert await plugin._live_value(key) == (0.06000000238418579, "0.06 A")
+    zone = dict(key, display_decimals=1)
+    assert (await plugin._resolve_display(zone, "#000", "#fff")).value_text == "0.1 A"
+    readout = dial_zone({"unit": "A", "display_decimals": 3, "adjust": {"key": "var.amps"}})
+    assert (await plugin._resolve_display(readout, "#000", "#fff")).value_text == "0.060 A"
+    assert (await plugin._live_value({"value_source": "var.amps"}))[1] == "0.06000000238418579"
+    text = {"value_source": "var.fw", "display_decimals": 0}
+    assert (await plugin._live_value(text))[1] == "2.10"
+
+
+@pytest.mark.asyncio
 async def test_a_display_element_styles_over_its_own_colors_and_live_label():
     plugin, state = _plugin()
     _set(state, {"var.name": "Lectern", "var.on": True})

@@ -43,6 +43,7 @@ from .brightness import base_level, clamp_level, idle_dim_setting, rule_levels
 from .conditions import DECIDE, SURFACE, eval_condition, value_words
 from .config_check import config_problems
 from .context_actions import action_for, deck_action_args, simulated_inputs
+from .decimals import display_decimals
 from .declared_decks import (
     edit_network_decks,
     network_deck_entries,
@@ -530,7 +531,9 @@ class StreamDeckPlugin:
         "Display fields (shared by touchscreen zones, info elements, and "
         "buttons): 'label_source' (state key whose live value replaces the "
         "label), 'value_source' (state key shown as a live value) with "
-        "optional 'unit' (\"dB\", \"%\"), 'icon', and 'meter' — a live level "
+        "optional 'unit' (\"dB\", \"%\") and 'display_decimals' (0-20: a number "
+        "shown rounded to that many places, as on a panel label), 'icon', and "
+        "'meter' — a live level "
         "bar driven by value_source. A meter draws automatically when the "
         "element's adjust/drag_adjust declares min and max; set \"meter\": "
         "{\"min\": 0, \"max\": 100, \"color\": \"#8ab493\", \"thresholds\": "
@@ -2014,17 +2017,18 @@ class StreamDeckPlugin:
         return label
 
     async def _live_value(self, element):
-        """An element's live value and its value line (looks.value_line), or
-        ``(None, "")`` without a ``value_source``. A reading that has not
-        arrived, or one from a device that is away, is no value: its line
-        reads ``--``."""
+        """An element's live value and its value line (looks.value_line, at
+        its ``display_decimals``: decimals.py), or ``(None, "")`` without a
+        ``value_source``. A reading that has not arrived, or one from a device
+        that is away, is no value: its line reads ``--``."""
         source = element.get("value_source")
         if not source:
             return None, ""
         raw_value = await self.api.state_get(source)
         if raw_value is not None and await self._away(source):
             raw_value = None
-        return raw_value, value_line(raw_value, element.get("unit"))
+        places = display_decimals(element.get("display_decimals"))
+        return raw_value, value_line(raw_value, element.get("unit"), places)
 
     async def _styled_look(self, feedback, look):
         """``look`` restyled by a feedback config (looks.styled), reading the

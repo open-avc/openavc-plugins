@@ -28,8 +28,9 @@ _DECIMAL_TEXT = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?")
 _BASED_TEXT = re.compile(r"0[xX][0-9a-fA-F]+|0[oO][0-7]+|0[bB][01]+")
 
 
-def _text_number(text):
-    """What ``text`` reads as, or None for text that is no number."""
+def text_number(text):
+    """What ``text`` reads as to JavaScript's ``Number()``, or None for text
+    that is no number (a blank included: a caller decides what one means)."""
     text = text.strip()
     if _DECIMAL_TEXT.fullmatch(text):
         return float(text)
@@ -43,7 +44,7 @@ def written_ms(raw):
     None."""
     if isinstance(raw, bool) or not isinstance(raw, (int, float, str)):
         return None
-    number = _text_number(raw) if isinstance(raw, str) else raw
+    number = text_number(raw) if isinstance(raw, str) else raw
     if number is None:
         return None
     try:

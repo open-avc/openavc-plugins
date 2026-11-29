@@ -138,11 +138,11 @@ The small info screen between the touch keys is configured by clicking it in the
 
 Any LCD key can carry live data: pick a **value from state** (with an optional unit) to render under the label, make the **label itself live**, and add a **meter** bar along the key's bottom edge with warning colors at thresholds. On a Stream Deck XL that turns a page into a room dashboard -- mic levels, temperatures, source names -- while every key still fires its actions.
 
-A value is written as a touch panel writes it (`true`, and `1` for 1.0). Before the device reports, the value line reads `--` (`-- dB` with a unit) and the meter draws nothing; a meter also draws nothing for a reading that is not a number.
+A value is written as a touch panel writes it (`true`, and `1` for 1.0). On OpenAVC releases after 0.41.0, set **Shown decimals** beside the unit to round a number to that many places, as on a panel label: at 2, an amplifier's 0.06000000238418579 A shows as `0.06 A`. Text such as a firmware version is shown as it is. Touchscreen zones, info items and dial readouts have it too. Before the device reports, the value line reads `--` (`-- dB` with a unit) and the meter draws nothing; a meter also draws nothing for a reading that is not a number.
 
 ### When a Device Is Away
 
-On OpenAVC releases after 0.41.0, a key bound to a device the system cannot reach shows no reading, as on a touch panel: its value line reads `--`, its live label and its colors go back to the key's own, and a toggle reads off, so pressing it fires its On Action. Touchscreen zones and info items do the same. Visibility conditions are not affected. When the device comes back, the key draws its reading again. A device asleep on purpose counts as away here.
+On OpenAVC releases after 0.41.0, a key bound to a device OpenAVC cannot reach shows no reading, as on a touch panel: its value line reads `--`, its live label and its colors go back to the key's own, and a toggle reads off, so pressing it fires its On Action. Touchscreen zones and info items do the same. Visibility conditions are not affected. When the device comes back, the key draws its reading again. A device asleep on purpose counts as away here.
 
 ### Page Automation
 

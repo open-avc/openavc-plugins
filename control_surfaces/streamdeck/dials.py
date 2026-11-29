@@ -179,7 +179,7 @@ def _own_or(entry, own, fallback):
 
 def dial_zone(entry):
     """The zone under a dial when the strip declares none: the dial's label,
-    icon, unit and meter, its adjust value, its press on a tap and its long
+    icon, unit, shown decimals and meter, its adjust value, its press on a tap and its long
     press on a long touch (unless it sets ``touch`` / ``long_touch`` itself),
     and its adjust on a swipe, set from the touch position when ``fader``."""
     adjust = entry.get("adjust")
@@ -193,6 +193,7 @@ def dial_zone(entry):
         "label": entry.get("label", ""),
         "icon": entry.get("icon"),
         "unit": entry.get("unit"),
+        "display_decimals": entry.get("display_decimals"),
         "meter": entry.get("meter"),
         "value_source": adjust.get("key", "") if isinstance(adjust, dict) else "",
         "touch": _own_or(entry, "touch", "press"),

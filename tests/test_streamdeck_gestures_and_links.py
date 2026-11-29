@@ -359,11 +359,12 @@ def _zones(dial, deck=None):
 
 def test_a_dial_zone_reads_the_dial_fields_it_shows_and_runs():
     assert _zones({
-        "label": "Vol", "icon": "volume", "unit": "%", "meter": {"style": "bar"},
-        "adjust": {"key": "var.v", "step": 2}, "fader": 1,
+        "label": "Vol", "icon": "volume", "unit": "%", "display_decimals": 1,
+        "meter": {"style": "bar"}, "adjust": {"key": "var.v", "step": 2}, "fader": 1,
         "press": _m("p"), "long_press": _m("lp"),
     }) == [{
-        "label": "Vol", "icon": "volume", "unit": "%", "meter": {"style": "bar"},
+        "label": "Vol", "icon": "volume", "unit": "%", "display_decimals": 1,
+        "meter": {"style": "bar"},
         "value_source": "var.v", "touch": _m("p"), "long_touch": _m("lp"),
         "drag_adjust": {"key": "var.v", "step": 2, "fader": True},
         "x": 0, "w": 200, "index": 0,
