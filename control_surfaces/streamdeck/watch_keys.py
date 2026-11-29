@@ -11,8 +11,13 @@ follow it. The deck session holds its ``DeckWatch`` as it is (``watch``), so a
 new part of a deck that redraws on its own keys is one set here and its
 reaction in the plugin's ``_on_state_change``.
 
-Two rules worth knowing before changing this:
+Three rules worth knowing before changing this:
 
+- A reading a part draws (a live source, a feedback key, a toggle key)
+  brings the presence key of the device it reports from
+  (reading_offline.with_presence), so the part redraws when its device goes
+  away or comes back. A ``visible_when`` key does not: a key's visibility is
+  judged on the reading alone, as on a touch panel.
 - A zone is redrawn when its ``drag_adjust`` key changes, but only the dials'
   ``adjust`` keys are subscribed for the strip, not an explicit zone's
   ``drag_adjust``. The default zones (one per dial) take their value from that
@@ -36,6 +41,7 @@ from .key_entries import (
     press_actions,
     unwrap_binding,
 )
+from .reading_offline import with_presence
 from .screens import info_items
 
 # The live sources every display element reads: keys, strip zones and info
@@ -66,24 +72,26 @@ def _feedback_key(element):
 
 
 def _display_keys(element):
-    """A display element's live sources and its feedback key."""
+    """A display element's live sources and its feedback key, with the
+    presence key of each device they report from."""
     sources = [element[field] for field in _SOURCE_FIELDS if element.get(field)]
-    return sources + _feedback_key(element)
+    return with_presence(sources + _feedback_key(element))
 
 
 def button_keys(btn):
     """The state keys a key entry draws from, in the order they are read:
-    its live sources, its feedback key, its press toggle key and the keys its
-    ``visible_when`` reads."""
+    its live sources, its feedback key, its press toggle key, the presence
+    key of each device those report from, and the keys its ``visible_when``
+    reads."""
     keys = [btn[field] for field in _SOURCE_FIELDS if btn.get(field)]
     bindings = btn.get("bindings", {})
     if not isinstance(bindings, dict):
-        return keys
+        return with_presence(keys)
     keys += _feedback_key(bindings)
     press = unwrap_binding(bindings.get("press"))
     if isinstance(press, dict) and press.get("toggle_key"):
         keys.append(press["toggle_key"])
-    return keys + condition_state_keys(bindings.get("visible_when"))
+    return with_presence(keys) + condition_state_keys(bindings.get("visible_when"))
 
 
 def button_watches_key(btn, key):
@@ -93,11 +101,9 @@ def button_watches_key(btn, key):
 
 def zone_watches_key(zone, key):
     """True when a strip zone's drawing depends on a state key (its sources,
-    its feedback key or its ``drag_adjust`` key)."""
-    if key in (zone.get("label_source"), zone.get("value_source")):
-        return True
-    feedback = zone.get("feedback")
-    if isinstance(feedback, dict) and feedback.get("key") == key:
+    its feedback key, the presence of the devices those report from, or its
+    ``drag_adjust`` key)."""
+    if key in _display_keys(zone):
         return True
     drag = zone.get("drag_adjust")
     return isinstance(drag, dict) and drag.get("key") == key

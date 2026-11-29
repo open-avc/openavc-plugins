@@ -321,7 +321,7 @@ def test_zone_watches_key_reads_sources_feedback_and_drag():
     assert [watches(zone, k) for k in "abcde"] == [True, True, True, True, False]
     assert watches({"feedback": "c", "drag_adjust": "d"}, "c") is False
     assert watches({"feedback": "c", "drag_adjust": "d"}, "d") is False
-    assert watches({}, None) is True  # both sources absent read as None
+    assert watches({}, None) is False  # no source is no key
 
 
 def test_button_watches_key_reads_sources_feedback_toggle_and_visibility():
@@ -716,15 +716,43 @@ async def test_toggle_fires_off_action_when_the_key_reads_on():
 
 
 @pytest.mark.asyncio
-async def test_toggle_without_a_value_reads_truthiness():
+async def test_toggle_without_a_value_that_means_on_always_fires_its_action():
     off = {"action": "macro", "macro": "off"}
     press = {"mode": "toggle", "toggle_key": "var.p", "action": "macro",
              "macro": "on", "off_action": off}
     plugin, state, session, calls, _ = _press_rig({"buttons": [_key(**press)]})
-    for value, expected in ((1, off), (0, press), ("", press), ("x", off)):
+    for value in (1, 0, "", "x", True):
+        state.set("var.p", value, source="test")
+        await plugin._on_key_change(session, session.deck, 0, True)
+        assert calls[-1] == ("_execute_action", session, press, "key 0"), value
+
+
+@pytest.mark.asyncio
+async def test_toggle_reads_its_value_as_a_touch_panel_does():
+    """A value that means on of ``true`` matches a device's "on" or 1, as the
+    Programmer's toggle badge says it will."""
+    off = {"action": "macro", "macro": "off"}
+    press = {"mode": "toggle", "toggle_key": "var.p", "toggle_value": True, "action": "macro",
+             "macro": "on", "off_action": off}
+    plugin, state, session, calls, _ = _press_rig({"buttons": [_key(**press)]})
+    for value, expected in (("on", off), ("ON", off), (1, off), ("off", press), (0, press)):
         state.set("var.p", value, source="test")
         await plugin._on_key_change(session, session.deck, 0, True)
         assert calls[-1] == ("_execute_action", session, expected, "key 0"), value
+
+
+@pytest.mark.asyncio
+async def test_toggle_whose_device_is_away_fires_its_action_not_its_off_action():
+    off = {"action": "macro", "macro": "off"}
+    press = {"mode": "toggle", "toggle_key": "device.proj.power", "toggle_value": "on",
+             "action": "macro", "macro": "on", "off_action": off}
+    plugin, state, session, calls, _ = _press_rig({"buttons": [_key(**press)]})
+    state.set("device.proj.power", "on", source="test")
+    for presence, expected in (("online", off), ("offline", press), ("asleep", press),
+                               ("online", off)):
+        state.set("device.proj.presence", presence, source="test")
+        await plugin._on_key_change(session, session.deck, 0, True)
+        assert calls[-1] == ("_execute_action", session, expected, "key 0"), presence
 
 
 @pytest.mark.asyncio
@@ -986,13 +1014,58 @@ async def test_bindings_that_are_not_an_object_draw_the_entry_as_it_is():
 
 
 @pytest.mark.asyncio
-async def test_an_unset_value_source_draws_no_value_line():
+async def test_a_value_source_that_has_not_reported_draws_a_placeholder():
     config = {"buttons": [{"index": 0, "value_source": "var.unset", "unit": "dB",
                            "meter": {}}]}
     plugin, _, session, calls = _render_rig(config)
     await plugin._render_button(session, 0)
     image, _ = _drawn(calls)
-    assert (image["value"], image["meter"]) == ("", None)
+    assert (image["value"], image["meter"]) == ("-- dB", None)
+
+
+@pytest.mark.asyncio
+async def test_a_key_whose_device_is_away_draws_no_reading_and_claims_no_state():
+    """Its value line reads "--", its live label and its look are its own,
+    and its toggle reads off, until the device is back."""
+    press = {"mode": "toggle", "toggle_key": "device.amp.mute", "toggle_value": True,
+             "on_label": "Muted", "off_label": "Live"}
+    feedback = {"key": "device.amp.mute", "condition": {"equals": True},
+                "style_active": {"bg_color": "#ff0000"}}
+    config = {"buttons": [{"index": 0, "label": "Amp", "bg_color": "#123456",
+                           "value_source": "device.amp.level", "unit": "dB", "meter": {},
+                           "label_source": "device.amp.name_text",
+                           "bindings": {"press": [press], "feedback": feedback}}]}
+    plugin, state, session, calls = _render_rig(config)
+    for key, value in (("device.amp.mute", True), ("device.amp.level", -6),
+                       ("device.amp.name_text", "Zone 1")):
+        state.set(key, value, source="test")
+    drawn = []
+    for presence in ("online", "offline", "online"):
+        state.set("device.amp.presence", presence, source="test")
+        calls.clear()
+        await plugin._render_button(session, 0)
+        image, _ = _drawn(calls)
+        drawn.append((image["label"], image["bg"], image["value"], image["meter"]))
+    assert drawn == [
+        ("Muted", "#ff0000", "-6 dB", (0.0, "#8ab493")),
+        ("Amp", "#123456", "-- dB", None),
+        ("Muted", "#ff0000", "-6 dB", (0.0, "#8ab493")),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_live_value_and_label_are_spelled_as_a_touch_panel_spells_them():
+    config = {"buttons": [{"index": 0, "value_source": "var.v", "label_source": "var.l"}]}
+    plugin, state, session, calls = _render_rig(config)
+    drawn = []
+    for value in (True, 1.0, 1.5):
+        state.set("var.v", value, source="test")
+        state.set("var.l", value, source="test")
+        calls.clear()
+        await plugin._render_button(session, 0)
+        image, _ = _drawn(calls)
+        drawn.append((image["label"], image["value"]))
+    assert drawn == [("true", "true"), ("1", "1"), ("1.5", "1.5")]
 
 
 @pytest.mark.asyncio
@@ -1028,9 +1101,13 @@ async def test_toggle_labels_need_the_mode_the_key_and_the_matching_label():
     cases = [
         ({"mode": "tap", "toggle_key": "var.p", "on_label": "On"}, True, "Base"),
         ({"mode": "toggle", "on_label": "On"}, True, "Base"),
-        ({"mode": "toggle", "toggle_key": "var.p", "off_label": "Off"}, True, "Base"),
+        # No value that means on: never on, so the off label shows.
+        ({"mode": "toggle", "toggle_key": "var.p", "off_label": "Off"}, True, "Off"),
         ({"mode": "toggle", "toggle_key": "var.p", "on_label": "On"}, False, "Base"),
-        ({"mode": "toggle", "toggle_key": "var.p", "on_label": "On"}, 1, "On"),
+        ({"mode": "toggle", "toggle_key": "var.p", "on_label": "On"}, 1, "Base"),
+        ({"mode": "toggle", "toggle_key": "var.p", "toggle_value": 1, "on_label": "On"}, 1, "On"),
+        ({"mode": "toggle", "toggle_key": "var.p", "toggle_value": True, "on_label": "On"},
+         "on", "On"),
     ]
     for press, value, expected in cases:
         config = {"buttons": [{"index": 0, "label": "Base",
@@ -1050,8 +1127,9 @@ async def test_toggle_labels_need_the_mode_the_key_and_the_matching_label():
 
 @pytest.mark.asyncio
 async def test_feedback_styles_apply_after_the_toggle_label():
-    press = {"mode": "toggle", "toggle_key": "var.p", "on_label": "On"}
-    feedback = {"key": "var.p", "style_active": {"bg_color": "#ff0000", "icon": "x"},
+    press = {"mode": "toggle", "toggle_key": "var.p", "toggle_value": True, "on_label": "On"}
+    feedback = {"key": "var.p", "condition": {"equals": True},
+                "style_active": {"bg_color": "#ff0000", "icon": "x"},
                 "label_active": "Feedback"}
     config = {"buttons": [{"index": 0, "label": "Base",
                            "bindings": {"press": [press], "feedback": feedback}}]}

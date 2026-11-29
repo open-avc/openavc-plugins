@@ -8,12 +8,19 @@ reads the state they need and draws what they return. What one shows is a
 ``Look``; the feedback style restyles its first four fields, passed as the
 tuple ``(label, icon, bg_color, text_color)``.
 
-Two feedback forms exist. A ``states`` map styles by the watched value as
-text (a missing value reads as ``""``), falling back to ``default_state``.
-Without a usable map, the ``condition`` pair applies ``style_active`` or
-``style_inactive``; their label sits beside the style (``label_active`` /
-``label_inactive``), not inside it, and applies only when the style is an
-object. In every form an empty field keeps what the look already has.
+Two feedback forms exist, read as a touch panel reads a look (the platform's
+comparison, conditions.py): a ``states`` map styles by the state the watched
+value picks (the exact name, then one apart from case, then one it equals as
+a boolean or number, so a state ``on`` lights for ``ON`` or ``true``), falling
+back to ``default_state`` and then the blank state ``""``. Without a usable
+map, the ``condition`` pair applies ``style_active`` while the value equals
+``condition.equals`` and ``style_inactive`` otherwise; their label sits
+beside the style (``label_active`` / ``label_inactive``), not inside it, and
+applies only when the style is an object. In every form an empty field keeps
+what the look already has, and while the device behind the watched key is
+away (reading_offline.py) the key keeps its own look. A toggle key's on and
+off (``toggle_lit``) and a live value's words (``value_line``) are read the
+panel's way too.
 
 A touch key has no screen, only a color (``touch_key_color``): a macro run's
 mark color (macro_marks.py) in place of its own, else its own background lifted
@@ -24,7 +31,7 @@ are here" under a macro's mark as well; drawing them is the plugin's.
 
 from dataclasses import dataclass
 
-from .conditions import coerce_numeric, reads_as_on
+from .conditions import coerce_numeric, match_key, same_value, value_words
 from .macro_marks import MARK_COLORS
 
 METER_DEFAULT_COLOR = "#8ab493"
@@ -85,13 +92,20 @@ def plain(color):
     return Look("", None, color, color)
 
 
+#: What a live value shows before its device reports, or while it is away.
+NO_READING = "--"
+
+
 def value_line(raw_value, unit):
-    """The text a live value shows: the unit after a space, but a percent
-    sign right after the number."""
+    """The text a live value shows: the value as the touch panel spells it
+    (``value_words``: ``true``, ``1`` for 1.0), or ``--`` for a reading that
+    has not arrived, then the unit after a space, but a percent sign right
+    after the number."""
+    words = NO_READING if raw_value is None else value_words(raw_value)
     unit = str(unit or "")
     if not unit:
-        return str(raw_value)
-    return str(raw_value) + (unit if unit == "%" else f" {unit}")
+        return words
+    return words + (unit if unit == "%" else f" {unit}")
 
 
 def meter_bounds(meter, bounds_source):
@@ -126,24 +140,45 @@ def meter_fill(meter, raw_value, bounds_source=None):
     return frac, _threshold_color(meter.get("thresholds"), value) or color
 
 
-def styled(feedback, value, look):
-    """``look`` restyled by a feedback config for the watched ``value``."""
+def styled(feedback, value, look, offline=False):
+    """``look`` restyled by a feedback config for the watched ``value``; left
+    as it is while the device behind the watched key is away (``offline``),
+    so no state is claimed."""
+    if offline:
+        return look
     states = feedback.get("states")
     if states and isinstance(states, dict):
-        state_str = str(value) if value is not None else ""
-        appearance = states.get(state_str) or states.get(
-            feedback.get("default_state", "")
-        )
+        appearance = _picked_state(states, feedback.get("default_state"), value)
         if isinstance(appearance, dict):
             return _restyle(look, appearance, appearance.get("label"))
         return look
     condition = feedback.get("condition", {})
     expected = condition.get("equals") if isinstance(condition, dict) else None
-    side = "active" if reads_as_on(value, expected) else "inactive"
+    side = "active" if same_value(value, expected) else "inactive"
     style = feedback.get(f"style_{side}", {})
     if not isinstance(style, dict):
         return look
     return _restyle(look, style, feedback.get(f"label_{side}"))
+
+
+def _picked_state(states, default_state, value):
+    """The entry a key's named states show for ``value``: the state the value
+    picks (``match_key``), else the default state, else the blank state
+    ``""``. A state written empty (``{}``) is the one picked, and keeps the
+    key's own look; one with no entry at all draws the default."""
+    picked = match_key(states, value)
+    entry = states.get(picked) if picked is not None else None
+    if isinstance(entry, (dict, list)) or entry:
+        return entry
+    return states.get(value_words(default_state) if default_state else "")
+
+
+def toggle_lit(press, value, offline):
+    """Whether a toggle key reads as on, for its label and its press alike:
+    its device answers and its key's ``value`` equals ``toggle_value``
+    (``same_value``, so a value that means on of ``true`` matches a device's
+    "on"). Never without a ``toggle_value``, or before the key reports."""
+    return not offline and same_value(value, press.get("toggle_value"))
 
 
 def _restyle(look, style, label):

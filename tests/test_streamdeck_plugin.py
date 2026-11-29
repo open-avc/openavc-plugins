@@ -496,9 +496,10 @@ async def test_subscriptions_collect_all_key_sources():
     # Auto-page keys tracked separately
     assert session.watch.auto_page == {"device.b.power", "device.c.power"}
 
-    # One subscription per unique watched key:
-    # feedback, toggle_key, visible_when, second feedback, 2 auto_page keys = 6
-    assert len(session.feedback_subs) == 6
+    # One subscription per unique watched key: feedback, toggle_key, the
+    # presence of the device they report from, visible_when, second
+    # feedback, 2 auto_page keys = 7
+    assert len(session.feedback_subs) == 7
 
 
 @pytest.mark.asyncio
@@ -1365,6 +1366,7 @@ async def test_resolve_display_value_unit_and_feedback():
         "drag_adjust": {"key": "var.mic_gain", "min": 0, "max": 100},
         "feedback": {
             "key": "device.amp.clip",
+            "condition": {"equals": True},
             "style_active": {"bg_color": "#ff0000"},
             "style_inactive": {"bg_color": "#101010"},
         },

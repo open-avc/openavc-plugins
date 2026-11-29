@@ -93,11 +93,13 @@ There is no page-count setting: pages exist by being used. Placing a button, pag
 
 These defaults are the touch panel's, so a key held on a deck behaves as the same key on a panel. A dial's long-press threshold has the same default. A value set to 0, or one that is not a number, uses the default.
 
-**Toggle** is state-aware. Pick a state key to watch, set the "on" value, and configure On Action and Off Action separately. The button reads the current state to decide which action to fire. Set **On Label** / **Off Label** to change the physical button text per state (e.g., "ON" when active, "OFF" when inactive).
+**Toggle** is state-aware. Pick a state key to watch, set the "on" value, and configure On Action and Off Action separately. The button reads the current state to decide which action to fire. Set **On Label** / **Off Label** to change the physical button text per state (e.g., "ON" when active, "OFF" when inactive). The "on" value is compared as on a touch panel: words in any case, a value of `true` matches a device that reports `on`, `yes` or `1`, and `1` matches `1.0`. A toggle with no "on" value set never reads on, so a press always fires its On Action.
 
 ### Visual Feedback
 
 Separate from button modes, the Visual Feedback section lets you set state-driven colors and conditional labels. Use it for color changes on any button mode. Toggle has its own label fields built in, so you don't need Visual Feedback just for label changes on toggle buttons.
+
+Feedback reads a value the way a touch panel does. A named state matches in any case, so a state `on` lights for a device that reports `ON`, and for `true`. "Active when value equals" compares the same way, so the **On / Off** preset (`true`) lights for a projector that reports `on`. Before a device reports, a key shows its default state (or its blank state when none is chosen), and "active when" is not active. A state left with no settings of its own keeps the key's own look.
 
 Keys that run a macro also show the macro's progress automatically: an amber border with a spinner glyph while it runs, a brief green flash when it completes, and a red flash if it fails -- no matter where the macro was started from (the deck, a panel, a trigger, or a schedule). Neo touch keys pulse the same colors.
 
@@ -135,6 +137,12 @@ The small info screen between the touch keys is configured by clicking it in the
 ### Live Values and Meters on Keys
 
 Any LCD key can carry live data: pick a **value from state** (with an optional unit) to render under the label, make the **label itself live**, and add a **meter** bar along the key's bottom edge with warning colors at thresholds. On a Stream Deck XL that turns a page into a room dashboard -- mic levels, temperatures, source names -- while every key still fires its actions.
+
+A value is written as a touch panel writes it (`true`, and `1` for 1.0). Before the device reports, the value line reads `--` (`-- dB` with a unit) and the meter draws nothing.
+
+### When a Device Is Away
+
+On OpenAVC releases after 0.41.0, a key bound to a device the system cannot reach shows no reading, as on a touch panel: its value line reads `--`, its live label and its colors go back to the key's own, and a toggle reads off, so pressing it fires its On Action. Touchscreen zones and info items do the same. Visibility conditions are not affected. When the device comes back, the key draws its reading again. A device asleep on purpose counts as away here.
 
 ### Page Automation
 

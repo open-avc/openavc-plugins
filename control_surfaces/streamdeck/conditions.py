@@ -28,9 +28,18 @@ in this order:
   words in ``TRUE_WORDS`` and ``FALSE_WORDS``, trimmed and in any case, and a
   number by value, non-zero true);
 - values of different types compare as numbers when both read as one
-  (``_number``: trimmed digits, a sign, a point, an exponent; never
+  (``as_number``: trimmed digits, a sign, a point, an exponent; never
   "1_000", "inf" or "nan", which compare as text);
-- two words compare apart from case.
+- two words compare apart from case;
+- a key's named states are read in one order (``match_key``): the exact
+  name, then one apart from case, then one the reading equals as a boolean
+  or number.
+
+The same rule reads what a key draws, as on a touch panel, held to the
+platform's cases by tests/test_streamdeck_reads_as_the_panel.py: the state a
+key's named states pick, whether its two-state look is active and whether
+its toggle is on (``same_value``), and a value spelled as the panel spells it
+(``value_words``).
 
 A condition's value that names a key (``$var.wanted``) is compared with what
 that key holds (``read_value``), one with no value being a reading that has
@@ -39,8 +48,7 @@ not arrived (``NOT_ARRIVED``), and that key is one the condition reads
 rule.
 
 Also here: ``coerce_numeric``, the reading of a number a deck's settings
-hold (a level, a page, a dial's step), and ``reads_as_on``, the simpler
-match a toggle key and a feedback key are read by.
+hold (a level, a page, a dial's step), which a reading is not read by.
 """
 
 import math
@@ -86,7 +94,7 @@ _NUMBER_TEXT = re.compile(r"^[+-]?(\d+(?:\.\d*)?|\.\d+)([eE][+-]?\d+)?$")
 def coerce_numeric(value):
     """A number, or text that reads as one, as a number; anything else None.
     How a deck's settings read a number; a condition reads one as
-    ``_number`` does."""
+    ``as_number`` does."""
     if isinstance(value, (int, float)):
         return value
     if isinstance(value, str):
@@ -97,7 +105,7 @@ def coerce_numeric(value):
     return None
 
 
-def _number(value):
+def as_number(value):
     """A reading or an authored value as a finite number to compare, or None:
     a number, or text written as one; never a boolean."""
     if isinstance(value, bool):
@@ -125,7 +133,7 @@ def read_truth(value):
             return True
         if word in FALSE_WORDS:
             return False
-    number = _number(value)
+    number = as_number(value)
     return None if number is None else number != 0
 
 
@@ -166,7 +174,7 @@ def _numbers_equal(actual, target):
     """Equal as numbers, when their types differ and both read as one."""
     if type(actual) is type(target):
         return None
-    a_num, t_num = _number(actual), _number(target)
+    a_num, t_num = as_number(actual), as_number(target)
     return None if a_num is None or t_num is None else a_num == t_num
 
 
@@ -199,9 +207,9 @@ def _equality(op, actual, target, mode):
 
 
 def _order_number(value):
-    """A value as a number to put in order: ``_number``'s reading, and a
+    """A value as a number to put in order: ``as_number``'s reading, and a
     boolean as 1 or 0."""
-    return int(value) if isinstance(value, bool) else _number(value)
+    return int(value) if isinstance(value, bool) else as_number(value)
 
 
 def _ordering(compare, actual, target):
@@ -236,6 +244,46 @@ def eval_operator(op, actual, target, mode=DECIDE):
     if canonical in _ORDERINGS:
         return _ordering(_ORDERINGS[canonical], actual, target)
     return _equality(canonical, actual, target, mode)
+
+
+def same_value(actual, target):
+    """Whether a reading equals an authored value: ``eq`` under the rule,
+    the same in both modes. How a key's two-state look and its toggle are
+    read."""
+    return eval_operator("eq", actual, target)
+
+
+def value_words(value):
+    """A value as the touch panel spells it, so a state name and a live value
+    read the same on a deck: a boolean is "true", a whole number has no point
+    (1.0 is "1")."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value)
+
+
+def match_key(keys, reading):
+    """The key of an authored map (a key's named states) that ``reading``
+    picks, or None: the exact key first (the reading's ``value_words``), then
+    one apart from case, then one the reading equals as a boolean or number
+    (``same_value``). Where several keys in one tier match, the first in code
+    point order. A reading that has not arrived picks none."""
+    if reading is None:
+        return None
+    candidates = [key for key in keys if key is not None]
+    words = value_words(reading)
+    tiers = (
+        lambda key: value_words(key) == words,
+        lambda key: value_words(key).casefold() == words.casefold(),
+        lambda key: same_value(reading, key),
+    )
+    for matches in tiers:
+        found = sorted((key for key in candidates if matches(key)), key=value_words)
+        if found:
+            return found[0]
+    return None
 
 
 def referenced_key(value):
@@ -339,13 +387,3 @@ async def eval_condition(cond, state_get, log, mode=DECIDE):
         if not await combine(children, state_get, log, mode):
             return False
     return True
-
-
-def reads_as_on(value, expected=None):
-    """Whether a toggle key or a feedback key reads as on: its value equals
-    ``expected`` as text, ignoring case, or is truthy when nothing is
-    expected. A key's ``toggle_value`` and a feedback ``condition.equals``
-    are read this way, not by the ``eq`` operator (no numbers, no yes/no)."""
-    if expected is None:
-        return bool(value)
-    return str(value).lower() == str(expected).lower()

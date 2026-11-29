@@ -40,7 +40,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from .brightness import base_level, clamp_level, idle_dim_setting, rule_levels
-from .conditions import DECIDE, SURFACE, eval_condition, reads_as_on
+from .conditions import DECIDE, SURFACE, eval_condition, value_words
 from .config_check import config_problems
 from .context_actions import action_for, deck_action_args, simulated_inputs
 from .declared_decks import (
@@ -100,6 +100,7 @@ from .looks import (
     meter_fill,
     plain,
     styled,
+    toggle_lit,
     touch_key_color,
     value_line,
 )
@@ -107,6 +108,7 @@ from .macro_marks import MARK_COLORS, RUNNING, SHOW_SECONDS, mark_for_event
 from .net_deck import NET_DEFAULT_PORT, NET_MDNS_SERVICE, DockLink, classify_net_error
 from .pages import key_target_page, page_count, page_number, page_step
 from .press_timing import press_seconds
+from .reading_offline import reading_offline
 from .screens import CLOCK, info_idle_mode, info_items, strip_idle_mode
 from .virtual_deck import VIRTUAL_MODELS, VirtualDeck
 from .watch_keys import DeckWatch, deck_watch, keys_watching, zone_watches_key
@@ -306,7 +308,7 @@ class StreamDeckPlugin:
     PLUGIN_INFO = {
         "id": "streamdeck",
         "name": "Elgato Stream Deck",
-        "version": "1.41.0",
+        "version": "1.42.0",
         "author": "OpenAVC",
         "description": "Use Elgato Stream Deck hardware as a physical control surface.",
         "usage": (
@@ -1676,13 +1678,18 @@ class StreamDeckPlugin:
             await self._execute_action(session, press, f"key {key_index}")
 
     async def _toggle_is_on(self, press):
-        """Whether a toggle key's ``toggle_key`` reads as on (never, without
-        one)."""
+        """Whether a toggle key's ``toggle_key`` reads as on (looks.toggle_lit:
+        never without one, nor while the device behind it is away)."""
         toggle_key = press.get("toggle_key", "")
         if not toggle_key:
             return False
         value = await self.api.state_get(toggle_key)
-        return reads_as_on(value, press.get("toggle_value"))
+        return toggle_lit(press, value, await self._away(toggle_key))
+
+    async def _away(self, key):
+        """Whether the device ``key`` reports from is away
+        (reading_offline.py), so what it reads is drawn as no reading."""
+        return await reading_offline(key, self.api.state_get)
 
     async def _execute_actions(self, session, actions, source):
         """Execute a list of action bindings sequentially, in order."""
@@ -1995,30 +2002,38 @@ class StreamDeckPlugin:
 
     async def _live_label(self, element):
         """An element's label: the value its ``label_source`` reads when that
-        is set, else its own ``label``."""
+        is set, spelled as a touch panel spells it (``value_words``), else its
+        own ``label``, which a reading that has not arrived, or one from a
+        device that is away, keeps too."""
         label = element.get("label", "")
-        if element.get("label_source"):
-            live = await self.api.state_get(element["label_source"])
-            if live is not None:
-                return str(live)
+        source = element.get("label_source")
+        if source:
+            live = await self.api.state_get(source)
+            if live is not None and not await self._away(source):
+                return value_words(live)
         return label
 
     async def _live_value(self, element):
         """An element's live value and its value line (looks.value_line), or
-        ``(None, "")`` without one."""
-        if not element.get("value_source"):
+        ``(None, "")`` without a ``value_source``. A reading that has not
+        arrived, or one from a device that is away, is no value: its line
+        reads ``--``."""
+        source = element.get("value_source")
+        if not source:
             return None, ""
-        raw_value = await self.api.state_get(element["value_source"])
-        if raw_value is None:
-            return None, ""
+        raw_value = await self.api.state_get(source)
+        if raw_value is not None and await self._away(source):
+            raw_value = None
         return raw_value, value_line(raw_value, element.get("unit"))
 
     async def _styled_look(self, feedback, look):
         """``look`` restyled by a feedback config (looks.styled), reading the
-        key it watches; without a key it reads nothing and keeps the look."""
+        key it watches; without a key it reads nothing and keeps the look, and
+        while the device behind the key is away it claims no state."""
         if not (isinstance(feedback, dict) and feedback.get("key")):
             return look
-        return styled(feedback, await self.api.state_get(feedback["key"]), look)
+        key = feedback["key"]
+        return styled(feedback, await self.api.state_get(key), look, await self._away(key))
 
     async def _resolve_display(self, element, default_bg, default_fg):
         """What a display element (zone / info item) shows, as a Look.
@@ -2474,11 +2489,14 @@ class StreamDeckPlugin:
     async def _toggle_label(self, bindings, label):
         """A toggle key's ``on_label`` while its toggle key reads on and its
         ``off_label`` while it does not; ``label`` when the one for that state
-        is empty, or the key is no toggle with a toggle key."""
+        is empty, the key is no toggle with a toggle key, or the device behind
+        the toggle key is away (as on a touch panel, a toggle names no state
+        it cannot see)."""
         press = unwrap_binding(bindings.get("press"))
         if not isinstance(press, dict) or press.get("mode") != "toggle":
             return label
-        if not press.get("toggle_key", ""):
+        toggle_key = press.get("toggle_key", "")
+        if not toggle_key or await self._away(toggle_key):
             return label
         if await self._toggle_is_on(press):
             return press.get("on_label", "") or label

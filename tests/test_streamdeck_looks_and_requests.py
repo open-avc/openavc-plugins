@@ -177,7 +177,8 @@ async def test_a_states_entry_keeps_what_it_leaves_empty_and_is_ignored_when_no_
 async def test_a_states_map_wins_over_the_condition_pair_and_an_empty_one_does_not():
     plugin, state = _plugin()
     _set(state, {"var.on": True})
-    pair = {"style_active": {"bg_color": "#00ff00"}, "label_active": "ON"}
+    pair = {"condition": {"equals": True}, "style_active": {"bg_color": "#00ff00"},
+            "label_active": "ON"}
     # A states map with no entry for the value styles nothing, pair or not.
     feedback = dict(pair, key="var.on", states={"x": {"bg_color": "#ff0000"}})
     assert await plugin._styled_look(feedback, BASE) == BASE
@@ -219,20 +220,22 @@ async def test_the_active_style_reads_the_condition_equals_and_the_label_sits_ou
 async def test_a_style_that_is_no_object_or_empty_fields_keep_the_look():
     plugin, state = _plugin()
     _set(state, {"var.on": True})
-    feedback = {"key": "var.on", "style_active": "green", "label_active": "ON"}
+    on = {"equals": True}
+    feedback = {"key": "var.on", "condition": on, "style_active": "green", "label_active": "ON"}
     assert await plugin._styled_look(feedback, BASE) == BASE
     _set(state, {"var.on": False})
-    feedback = {"key": "var.on", "style_inactive": ["red"], "label_inactive": "OFF"}
+    feedback = {"key": "var.on", "condition": on, "style_inactive": ["red"],
+                "label_inactive": "OFF"}
     assert await plugin._styled_look(feedback, BASE) == BASE
-    feedback = {"key": "var.on", "style_inactive": {"bg_color": "", "text_color": ""},
-                "label_inactive": ""}
+    feedback = {"key": "var.on", "condition": on,
+                "style_inactive": {"bg_color": "", "text_color": ""}, "label_inactive": ""}
     assert await plugin._styled_look(feedback, BASE) == BASE
-    # A condition that is no object compares against nothing.
+    # A condition that is no object compares against nothing, so the active
+    # style never applies, as on a touch panel.
     _set(state, {"var.on": 1})
     feedback = {"key": "var.on", "condition": "1",
                 "style_active": {"bg_color": "#00ff00"}}
-    assert await plugin._styled_look(feedback, BASE) == (
-        "Label", "bolt", "#00ff00", "#eeeeee")
+    assert await plugin._styled_look(feedback, BASE) == BASE
 
 
 @pytest.mark.asyncio
@@ -311,7 +314,7 @@ async def test_a_fixed_value_wins_over_a_live_one_and_takes_no_unit_or_meter():
     assert resolved.value_text == "40%"
     resolved = await plugin._resolve_display(
         {"value_source": "var.missing", "unit": "%", "meter": True}, "#000", "#fff")
-    assert resolved.value_text == "" and resolved.meter is None
+    assert resolved.value_text == "--%" and resolved.meter is None
 
 
 @pytest.mark.asyncio
@@ -319,7 +322,8 @@ async def test_a_display_element_styles_over_its_own_colors_and_live_label():
     plugin, state = _plugin()
     _set(state, {"var.name": "Lectern", "var.on": True})
     element = {"label_source": "var.name", "bg_color": "#101010",
-               "feedback": {"key": "var.on", "style_active": {"text_color": "#00ff00"}}}
+               "feedback": {"key": "var.on", "condition": {"equals": True},
+                            "style_active": {"text_color": "#00ff00"}}}
     resolved = await plugin._resolve_display(element, "#000", "#fff")
     assert (resolved.label, resolved.bg_color, resolved.text_color) == (
         "Lectern", "#101010", "#00ff00")
