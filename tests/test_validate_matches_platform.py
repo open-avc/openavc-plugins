@@ -13,15 +13,18 @@ vendored modules: which dependency strings the installer takes
 (``is_login``). Each is compared with the platform's on the same cases.
 
 The Stream Deck keeps a copy of the platform's condition rule too
-(``control_surfaces/streamdeck/conditions.py``), and its operator spellings
-are the platform's: every operator and every other spelling of one, so a
-spelling the platform takes works on a deck as well. A block of conditions
-(both groups, or a key beside a group) means on a deck what it means on the
-platform: every part present holds, over the ``blocks`` of the platform's
-``tests/fixtures/condition_parity_cases.json``. The one case the deck answers
-apart is named in ``DECK_COMPARES_APART``: it turns on how one value is
-compared with another, where the deck's copy still differs (its docstring
-says how).
+(``control_surfaces/streamdeck/conditions.py``), held here to the platform's
+own cases, read from the checkout beside this one, in both of the platform's
+modes: a key's visible_when shows or hides, and a page or brightness rule
+acts. Its operator spellings, its two modes and its words for true and false
+are the platform's. One value compares with another as on the platform, over
+the ``cases`` of ``tests/fixtures/condition_parity_cases.json`` and a sweep
+of every operator over a pool of values; a value that names a key
+(``$var.wanted``) is read as the platform reads one, and a condition reads
+the keys the platform says it reads, over
+``tests/fixtures/condition_reference_cases.json``; and a block of conditions
+(both groups, or a key beside a group) holds when every part present holds,
+over the corpus's ``blocks``.
 
 It keeps a copy of the touch panel's press timings as well
 (``control_surfaces/streamdeck/press_timing.py``): the defaults are the
@@ -56,6 +59,7 @@ for path in (REPO_ROOT, REPO_ROOT / "scripts"):
 try:
     from openavc.core import condition_eval, plugin_wheels
     from openavc.core.project_loader import UIElement
+    from openavc.drivers import truth_words
     from openavc.drivers.spec import is_secret_setting
 except ModuleNotFoundError:
     pytest.skip("openavc repo not available as sibling directory", allow_module_level=True)
@@ -164,39 +168,155 @@ def test_a_deck_key_reads_each_timing_the_way_the_panel_does():
         assert deck == panel[field], f"{field} over {_TIMING_CASES}"
 
 
-# ──── a block of conditions ────
+# ──── one value compared with another ────
 
-#: The platform's blocks the deck answers apart, each for a reason in its
-#: comparison of one value with another, not in how it reads a block: two
-#: words compare exactly on a deck, apart from case on the platform.
-DECK_COMPARES_APART = {"text compares apart from case in a group"}
-
-
-def _platform_blocks():
-    corpus = PLATFORM_ROOT / "tests" / "fixtures" / "condition_parity_cases.json"
-    return json.loads(corpus.read_text(encoding="utf-8"))["blocks"]
+#: The two ways a reader answers a reading that has not arrived, by the
+#: platform's own names: a reader that acts makes no decision on it (a deck's
+#: page and brightness rules), one that shows or hides reads it as unequal to
+#: every value (a key's visible_when).
+_MODES = tuple(condition_eval.MODES)
 
 
-def _deck_reads(case):
-    """The deck's answer for one of the platform's blocks."""
-    state = case["state"]
+def _platform_corpus(name):
+    corpus = PLATFORM_ROOT / "tests" / "fixtures" / name
+    return json.loads(corpus.read_text(encoding="utf-8"))
+
+
+def _platform_answer(case, mode):
+    """The platform's answer for one case in one mode: ``surface`` where the
+    case gives one apart, for a reader that shows or hides."""
+    if mode == condition_eval.SURFACE:
+        return case.get("surface", case["expected"])
+    return case["expected"]
+
+
+def _deck_compares(op, actual, target, mode):
+    """The deck's answer, or ``"error"`` for an operator it refuses."""
+    try:
+        return deck_conditions.eval_operator(op, actual, target, mode)
+    except ValueError:
+        return "error"
+
+
+def test_a_deck_has_the_platforms_two_modes():
+    assert deck_conditions.MODES == condition_eval.MODES
+    assert (deck_conditions.DECIDE, deck_conditions.SURFACE) == (
+        condition_eval.DECIDE, condition_eval.SURFACE)
+
+
+def test_a_deck_reads_the_platforms_words_for_true_and_false():
+    assert deck_conditions.TRUE_WORDS == truth_words.TRUE_WORDS
+    assert deck_conditions.FALSE_WORDS == truth_words.FALSE_WORDS
+
+
+@pytest.mark.parametrize("mode", _MODES)
+@pytest.mark.parametrize(
+    "case", _platform_corpus("condition_parity_cases.json")["cases"], ids=lambda c: c["name"])
+def test_a_deck_compares_a_reading_as_the_platform_does(case, mode):
+    assert _deck_compares(case["op"], case["actual"], case["target"], mode) == (
+        _platform_answer(case, mode))
+
+
+#: Values a reading or an authored value may be, for the sweep below: every
+#: kind the rule reads apart (a boolean, a whole and a fractional number, a
+#: number as text in each spelling, the words for true and false in other
+#: cases and padded, text that is no number to the platform, a float that is
+#: no finite number, a list and a map).
+_SWEEP_VALUES = [
+    None, True, False, 0, 1, 2, -1, 0.5, 1.0, 1.5, 1e300, float("inf"), float("nan"),
+    "", " ", "0", "00", "1", "01", "2", "1.0", "1.50", " 5 ", "5", "+5", ".5", "5.",
+    "1e3", "1_000", "0x10", "inf", "nan", "abc", "a", "b", "ON", "on", " on ", "Off",
+    "yes", "No", "TRUE", "false", "enabled", "Disabled", "standby", "$var.x", [1], {},
+]
+_SWEEP_OPERATORS = [*condition_eval.OPERATORS, *condition_eval.OPERATOR_ALIASES, "bogus", "EQ"]
+
+
+@pytest.mark.parametrize("mode", _MODES)
+def test_a_deck_compares_every_pair_of_values_as_the_platform_does(mode):
+    """Past the corpus: every operator over every pair of a pool of values,
+    the deck's answer (or its refusal) against the platform's."""
+    def platform(op, actual, target):
+        try:
+            return condition_eval.eval_operator(op, actual, target, mode)
+        except condition_eval.UnknownOperator:
+            return "error"
+
+    apart = [
+        (op, actual, target)
+        for op in _SWEEP_OPERATORS
+        for actual in _SWEEP_VALUES
+        for target in _SWEEP_VALUES
+        if _deck_compares(op, actual, target, mode) != platform(op, actual, target)
+    ]
+    assert apart == []
+
+
+def _reading_condition(op, value):
+    return {"key": "device.acme.reading", "operator": op, "value": value}
+
+
+def _deck_judges(condition, state, mode):
+    """The deck's answer for one condition over ``state``, and what it logged."""
+    logged = []
 
     async def state_get(key):
         return state.get(key)
 
-    return asyncio.run(deck_conditions.eval_condition(case["block"], state_get, lambda *_a, **_k: None))
+    answer = asyncio.run(deck_conditions.eval_condition(
+        condition, state_get, lambda message, **_k: logged.append(message), mode))
+    return answer, logged
 
 
-@pytest.mark.parametrize("case", _platform_blocks(), ids=lambda c: c["name"])
-def test_a_deck_reads_a_block_of_conditions_as_the_platform_does(case):
-    """What a key's visible_when shows: the platform's answer for a reader that
-    shows or hides, where it gives one apart from a reader that acts."""
-    platform = case.get("surface", case["expected"])
-    if case["name"] in DECK_COMPARES_APART:
-        assert _deck_reads(case) is not platform
+@pytest.mark.parametrize("mode", _MODES)
+@pytest.mark.parametrize(
+    "case", _platform_corpus("condition_reference_cases.json")["cases"], ids=lambda c: c["name"])
+def test_a_deck_compares_with_the_key_a_value_names_as_the_platform_does(case, mode):
+    """A value that names a key (``$var.wanted``) is compared with what that
+    key holds; one with no value is a reading that has not arrived."""
+    state = {**case["state"], "device.acme.reading": case["actual"]}
+    answer, logged = _deck_judges(_reading_condition(case["op"], case["value"]), state, mode)
+    expected = _platform_answer(case, mode)
+    if expected == "error":
+        # An operator nobody knows: the key stays hidden and the rule never
+        # matches, and the deck says why at debug.
+        assert (answer, len(logged)) == (False, 1)
     else:
-        assert _deck_reads(case) is platform
+        assert (answer, logged) == (expected, [])
 
 
-def test_each_block_the_deck_answers_apart_is_one_of_the_platforms():
-    assert DECK_COMPARES_APART <= {case["name"] for case in _platform_blocks()}
+@pytest.mark.parametrize("mode", _MODES)
+@pytest.mark.parametrize(
+    "case",
+    [c for c in _platform_corpus("condition_reference_cases.json")["cases"] if c["expected"] == "error"],
+    ids=lambda c: c["name"])
+def test_a_deck_refuses_an_unknown_operator_against_a_named_key(case, mode):
+    async def read(key):
+        return case["state"].get(key)
+
+    target = asyncio.run(deck_conditions.read_value(case["value"], read))
+    with pytest.raises(ValueError):
+        deck_conditions.eval_operator(case["op"], case["actual"], target, mode)
+
+
+@pytest.mark.parametrize(
+    "case", _platform_corpus("condition_reference_cases.json")["reads"], ids=lambda c: c["name"])
+def test_a_deck_watches_the_keys_a_condition_reads_as_the_platform_does(case):
+    assert deck_conditions.condition_state_keys(case["condition"]) == case["expected"]
+
+
+# ──── a block of conditions ────
+
+
+def _deck_reads(case, mode):
+    """The deck's answer for one of the platform's blocks."""
+    answer, _logged = _deck_judges(case["block"], case["state"], mode)
+    return answer
+
+
+@pytest.mark.parametrize("mode", _MODES)
+@pytest.mark.parametrize(
+    "case", _platform_corpus("condition_parity_cases.json")["blocks"], ids=lambda c: c["name"])
+def test_a_deck_reads_a_block_of_conditions_as_the_platform_does(case, mode):
+    """What a key's visible_when shows (the surface mode), and what a page or
+    brightness rule acts on (the deciding one)."""
+    assert _deck_reads(case, mode) is _platform_answer(case, mode)

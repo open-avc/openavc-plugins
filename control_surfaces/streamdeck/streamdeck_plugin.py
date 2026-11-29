@@ -40,7 +40,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from .brightness import base_level, clamp_level, idle_dim_setting, rule_levels
-from .conditions import eval_condition, reads_as_on
+from .conditions import DECIDE, SURFACE, eval_condition, reads_as_on
 from .config_check import config_problems
 from .context_actions import action_for, deck_action_args, simulated_inputs
 from .declared_decks import (
@@ -306,7 +306,7 @@ class StreamDeckPlugin:
     PLUGIN_INFO = {
         "id": "streamdeck",
         "name": "Elgato Stream Deck",
-        "version": "1.40.0",
+        "version": "1.41.0",
         "author": "OpenAVC",
         "description": "Use Elgato Stream Deck hardware as a physical control surface.",
         "usage": (
@@ -2289,7 +2289,7 @@ class StreamDeckPlugin:
         base level."""
         rules = self._deck_config(session).get("auto_brightness", [])
         for when, level in rule_levels(rules):
-            if await self._eval_condition(when):
+            if await self._eval_condition(when, DECIDE):
                 return clamp_level(level)
         return base_level(self.api.config, session.serial)
 
@@ -2818,10 +2818,12 @@ class StreamDeckPlugin:
 
     # ──── Conditions, Visibility & Auto-Page ────
 
-    async def _eval_condition(self, cond) -> bool:
+    async def _eval_condition(self, cond, mode=DECIDE) -> bool:
         """Whether a visible_when / auto_page / auto_brightness condition
-        holds against current state (the rule is conditions.py)."""
-        return await eval_condition(cond, self.api.state_get, self.api.log)
+        holds against current state, for a reader in ``mode``: a key's
+        visibility shows or hides (SURFACE), a page or brightness rule acts
+        (DECIDE). The rule is conditions.py."""
+        return await eval_condition(cond, self.api.state_get, self.api.log, mode)
 
     async def _is_button_visible(self, assignment) -> bool:
         """True unless the button's visible_when condition evaluates false."""
@@ -2831,7 +2833,7 @@ class StreamDeckPlugin:
         visible_when = bindings.get("visible_when")
         if visible_when is None:
             return True
-        return await self._eval_condition(visible_when)
+        return await self._eval_condition(visible_when, SURFACE)
 
     async def _evaluate_auto_page(self, session):
         """Return the page of the first matching auto_page rule, or None.
@@ -2850,7 +2852,7 @@ class StreamDeckPlugin:
             page = rule.get("page")
             if when is None or page is None:
                 continue
-            if await self._eval_condition(when):
+            if await self._eval_condition(when, DECIDE):
                 target = page_number(page)
                 if target is None:
                     continue

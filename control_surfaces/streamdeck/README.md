@@ -103,7 +103,7 @@ Keys that run a macro also show the macro's progress automatically: an amber bor
 
 ### Hiding Buttons
 
-Each button can be hidden based on system state. In the assignment panel, open **Visibility**, turn on "Show only when...", then pick a state key, operator, and value. When the condition is false the button shows as a blank black key and ignores presses; when true it renders and responds normally. Add more than one condition and combine them with AND / OR. A condition written by hand (or by the AI assistant) can hold an AND list and an OR list together, or a key of its own beside one: the button shows only when every part holds, as the same condition does on a touch panel. Operators: equals, not equals, greater/less than (and or-equal), has a value, is empty or zero. To compare with another state key instead of a fixed value, start the value with `$`, as in `$var.wanted`: the button follows that key's value as it changes.
+Each button can be hidden based on system state. In the assignment panel, open **Visibility**, turn on "Show only when...", then pick a state key, operator, and value. When the condition is false the button shows as a blank black key and ignores presses; when true it renders and responds normally. Add more than one condition and combine them with AND / OR. A condition written by hand (or by the AI assistant) can hold an AND list and an OR list together, or a key of its own beside one: the button shows only when every part holds, as the same condition does on a touch panel. Operators: equals, not equals, greater/less than (and or-equal), has a value, is empty or zero. Words compare in any case, so `On` matches a device that reports `on`. Before a device reports a value, not equals holds and equals does not, so a button shown while the projector is not on shows before the projector reports its power, as on a touch panel. A condition with no value to compare with holds for neither: use has a value or is empty instead. To compare with another state key instead of a fixed value, start the value with `$`, as in `$var.wanted`: the button follows that key's value as it changes.
 
 Example: hide the source-select and volume buttons unless the projector is on (`device.projector_1.power` equals `on`).
 
@@ -138,7 +138,7 @@ Any LCD key can carry live data: pick a **value from state** (with an optional u
 
 ### Page Automation
 
-Below the deck picture, the **Page automation** section switches the deck to a page automatically when state changes. Add a rule, choose the target page, and set the condition (same operators as visibility, with AND / OR). Rules are checked top to bottom and the first match wins, so list the most specific conditions first. Reorder rules with the up/down arrows.
+Below the deck picture, the **Page automation** section switches the deck to a page automatically when state changes. Add a rule, choose the target page, and set the condition (same operators as visibility, with AND / OR). Rules are checked top to bottom and the first match wins, so list the most specific conditions first. A rule waits for the state it reads: until a device reports a value, neither equals nor not equals matches, as in a macro's condition. Reorder rules with the up/down arrows.
 
 Manual navigation (a button's Navigate action) still works immediately; the next state change that matches a rule takes over again.
 
@@ -161,7 +161,7 @@ Each deck's base brightness is a slider in its inspector (select the deck -- cli
 The **Brightness automation** section below the picture adds:
 
 - **Dim when idle** -- lower the brightness after a period with no key, dial, or touch input. Any press, turn, or tap wakes the deck and restores the normal level.
-- **Brightness rules** -- set a level while a state condition holds (same condition editor as visibility and paging). Rules are checked in order, the first match wins, and with no match each deck returns to its own base level. Example: drop to 20% whenever the projector is running so the deck doesn't glow in a dark room.
+- **Brightness rules** -- set a level while a state condition holds (same condition editor as visibility and paging; like a page rule, it waits for the device to report). Rules are checked in order, the first match wins, and with no match each deck returns to its own base level. Example: drop to 20% whenever the projector is running so the deck doesn't glow in a dark room.
 
 ## State Keys
 

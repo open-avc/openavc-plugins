@@ -42,6 +42,7 @@ if str(_PLUGINS_ROOT) not in sys.path:
 # (StreamDeck/PIL are imported lazily inside start()), so it always imports.
 from control_surfaces.streamdeck.streamdeck_plugin import StreamDeckPlugin  # noqa: E402
 from control_surfaces.streamdeck.conditions import (  # noqa: E402
+    SURFACE,
     condition_state_keys,
     eval_operator,
 )
@@ -329,6 +330,18 @@ async def test_eval_condition_unknown_operator_is_false():
 
 
 @pytest.mark.asyncio
+async def test_eval_condition_an_operator_that_is_not_text_is_false():
+    """An operator written as a list, a map or a number is no operator: the
+    key stays hidden and the rule never matches, as with a word nobody knows."""
+    plugin, state = _make_plugin()
+    state.set("var.a", 2, source="test")
+    for op in (["gt"], {"op": "gt"}, 3):
+        assert await plugin._eval_condition({"key": "var.a", "operator": op, "value": 1}) is False
+        with pytest.raises(ValueError):
+            eval_operator(op, 2, 1)
+
+
+@pytest.mark.asyncio
 async def test_eval_condition_missing_key_is_false():
     plugin, _ = _make_plugin()
     assert await plugin._eval_condition({"operator": "eq", "value": "on"}) is False
@@ -353,6 +366,22 @@ async def test_is_button_visible_with_condition():
     assert await plugin._is_button_visible(btn) is False
     state.set("device.proj.power", "on", source="test")
     assert await plugin._is_button_visible(btn) is True
+
+
+@pytest.mark.asyncio
+async def test_a_key_shown_while_a_device_is_not_on_shows_before_it_reports():
+    """A key's visibility shows or hides: a reading that has not arrived is
+    unequal to every value, as on a touch panel, so a key shown while the
+    power is not on shows, and one shown while it is on stays hidden."""
+    plugin, state = _make_plugin()
+    def shown_when(op):
+        return {"index": 1, "bindings": {"visible_when": {
+            "key": "device.proj.power", "operator": op, "value": "On"}}}
+    assert await plugin._is_button_visible(shown_when("ne")) is True
+    assert await plugin._is_button_visible(shown_when("eq")) is False
+    state.set("device.proj.power", "on", source="test")
+    assert await plugin._is_button_visible(shown_when("ne")) is False
+    assert await plugin._is_button_visible(shown_when("eq")) is True
 
 
 # ──── _evaluate_auto_page ────
@@ -389,6 +418,20 @@ async def test_auto_page_order_matters():
     session = _session_for(plugin)
     state.set("var.x", "1", source="test")
     assert await plugin._evaluate_auto_page(session) == 2
+
+
+@pytest.mark.asyncio
+async def test_auto_page_makes_no_decision_before_the_device_reports():
+    """A page rule acts: a reading that has not arrived is neither equal nor
+    not equal, so a rule for "not on" waits for the device, as a macro does."""
+    config = {"auto_page": [
+        {"page": 1, "when": {"key": "device.proj.power", "operator": "ne", "value": "on"}},
+    ]}
+    plugin, state = _make_plugin(config)
+    session = _session_for(plugin)
+    assert await plugin._evaluate_auto_page(session) is None
+    state.set("device.proj.power", "off", source="test")
+    assert await plugin._evaluate_auto_page(session) == 1
 
 
 @pytest.mark.asyncio
@@ -4550,7 +4593,7 @@ def test_every_operator_alias_answers_as_its_operator(alias, canonical):
         assert eval_operator(alias, actual, target) == eval_operator(canonical, actual, target)
 
 
-def test_eval_operator_orders_what_is_not_a_number_as_python_does():
+def test_eval_operator_orders_two_words_as_text():
     assert eval_operator("gt", "b", "a") is True
     assert eval_operator("lt", "b", "a") is False
     assert eval_operator("lt", "a", "b") is True
@@ -4559,31 +4602,42 @@ def test_eval_operator_orders_what_is_not_a_number_as_python_does():
     assert eval_operator("lte", "b", "a") is False
     assert eval_operator("lte", "a", "b") is True
     assert eval_operator("lte", "a", "a") is True
-    # Values that cannot be put in order against each other are no match.
+    # Values that are neither numbers nor two words are never in order.
     assert eval_operator("gt", "a", [1]) is False
     assert eval_operator("lte", {}, "a") is False
     assert eval_operator("gte", None, None) is False
 
 
-def test_eval_operator_compares_as_written_when_coercion_cannot_decide():
+def test_eval_operator_compares_as_the_platform_does_where_types_differ():
     # A bool against a word that is not a yes or a no.
     assert eval_operator("eq", True, "maybe") is False
     assert eval_operator("ne", True, "maybe") is True
-    # A bool against a number: a number is no bool word, but True is 1.
+    # A bool against a number: a number other than zero is true.
     assert eval_operator("eq", True, 1) is True
-    assert eval_operator("eq", True, 2) is False
+    assert eval_operator("eq", True, 2) is True
     assert eval_operator("ne", False, 0) is False
     # Two different types, neither a number.
     assert eval_operator("eq", "a", ["a"]) is False
-    assert eval_operator("ne", None, "x") is True
-    assert eval_operator("eq", None, None) is True
+    # A reading that has not arrived: a reader that acts makes no decision on
+    # it, and one that shows or hides reads it as unequal to every value.
+    assert eval_operator("ne", None, "x") is False
+    assert eval_operator("ne", None, "x", SURFACE) is True
+    assert eval_operator("eq", None, "x", SURFACE) is False
+    # An authored null compares with nothing, in either mode.
+    assert eval_operator("eq", None, None) is False
+    assert eval_operator("ne", "x", None, SURFACE) is False
     # A number written as text against a float.
     assert eval_operator("eq", "1.0", 1) is True
     assert eval_operator("ne", "2", 2.5) is True
-    # Bool words, either case.
+    # Bool words, in any case and trimmed, enabled and disabled among them.
     assert eval_operator("eq", True, "YES") is True
     assert eval_operator("eq", False, "Off") is True
     assert eval_operator("eq", True, "0") is False
+    assert eval_operator("eq", True, " enabled ") is True
+    assert eval_operator("eq", False, "Disabled") is True
+    # Two words, apart from case.
+    assert eval_operator("eq", "HDMI", "hdmi") is True
+    assert eval_operator("ne", "HDMI", "hdmi") is False
 
 
 # ──── Teardown: stopping the plugin, and a deck that goes away ────

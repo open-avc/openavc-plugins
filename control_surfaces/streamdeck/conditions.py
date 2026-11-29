@@ -7,29 +7,61 @@ holds when every part present holds: its own key's comparison, each
 condition in ``all`` and at least one in ``any``. A group counts when it is
 a list holding a condition; anything else in it is passed over, and a group
 with none asks nothing, so ``{all: []}`` alone is a condition with no key,
-which is false. That is the platform's ``block_holds``, held to the
-platform's own cases by tests/test_validate_matches_platform.py. A condition
-inside a group may itself be a block, read the same way at any depth, which
-the platform's readers do not take.
+which is false. That is the platform's ``block_holds``. A condition inside a
+group may itself be a block, read the same way at any depth, which the
+platform's readers do not take.
 
 A copy of the platform's rule (openavc/core/condition_eval.py), kept here so
-the plugin does not reach into platform internals. The two differ: the
-platform answers false for ``eq`` and ``ne`` when either side is None and
-compares two strings ignoring case, where this copy compares None like any
-other value and strings exactly. Changing either side changes what a deck
-shows.
+the plugin does not reach into platform internals, and held to the
+platform's own cases (its ``tests/fixtures/condition_parity_cases.json`` and
+``condition_reference_cases.json``) in both modes by
+tests/test_validate_matches_platform.py. One value compares with another
+in this order:
+
+- a reading that has not arrived (None) is never equal; what it does to not
+  equal is the reader's mode (``MODES``): a key's ``visible_when`` shows or
+  hides, so a key shown while the power is not on shows before the device
+  reports, and a page or brightness rule acts, so it waits for the device;
+- an authored None compares with nothing (``falsy`` is the operator for an
+  unset value);
+- a boolean on either side compares both as booleans (``read_truth``: the
+  words in ``TRUE_WORDS`` and ``FALSE_WORDS``, trimmed and in any case, and a
+  number by value, non-zero true);
+- values of different types compare as numbers when both read as one
+  (``_number``: trimmed digits, a sign, a point, an exponent; never
+  "1_000", "inf" or "nan", which compare as text);
+- two words compare apart from case.
 
 A condition's value that names a key (``$var.wanted``) is compared with what
-that key holds (``referenced_key``), as the platform reads one, and that key
-is one the condition reads (``condition_state_keys``), so a change to it
-redraws a key and re-judges a rule.
+that key holds (``read_value``), one with no value being a reading that has
+not arrived (``NOT_ARRIVED``), and that key is one the condition reads
+(``condition_state_keys``), so a change to it redraws a key and re-judges a
+rule.
 
-Also here: ``reads_as_on``, the simpler match a toggle key and a feedback
-key are read by.
+Also here: ``coerce_numeric``, the reading of a number a deck's settings
+hold (a level, a page, a dial's step), and ``reads_as_on``, the simpler
+match a toggle key and a feedback key are read by.
 """
 
-import functools
+import math
 import operator
+import re
+
+#: A reader that acts (a deck's ``auto_page`` and ``auto_brightness``) makes
+#: no decision on a reading that has not arrived: never equal, never not
+#: equal. The default.
+DECIDE = "decide"
+#: A reader that shows or hides (a key's ``visible_when``) reads one as
+#: unequal to every value.
+SURFACE = "surface"
+#: Whether a reading that has not arrived holds ``ne``, by mode.
+MODES = {DECIDE: False, SURFACE: True}
+
+#: The operators a condition may name, by their own names.
+OPERATORS = ("eq", "ne", "gt", "lt", "gte", "lte", "truthy", "falsy")
+
+#: The operators that read no value: whether the reading holds one at all.
+VALUELESS_OPERATORS = ("truthy", "falsy")
 
 OPERATOR_ALIASES = {
     "equals": "eq", "not_equals": "ne", "==": "eq", "!=": "ne",
@@ -39,18 +71,22 @@ OPERATOR_ALIASES = {
 }
 
 # Every operator name a condition may use, the aliases included.
-KNOWN_OPERATORS = frozenset(
-    {"eq", "ne", "gt", "lt", "gte", "lte", "truthy", "falsy"} | set(OPERATOR_ALIASES)
-)
+KNOWN_OPERATORS = frozenset(OPERATORS) | frozenset(OPERATOR_ALIASES)
 
-_BOOL_WORDS = {
-    "true": True, "1": True, "yes": True, "on": True,
-    "false": False, "0": False, "no": False, "off": False,
-}
+#: The words that mean true, trimmed and in any case.
+TRUE_WORDS = ("on", "true", "yes", "enabled")
+#: The words that mean false, trimmed and in any case.
+FALSE_WORDS = ("off", "false", "no", "disabled")
+
+#: A number written as text: digits with a sign, a point and an exponent, each
+#: optional, read trimmed.
+_NUMBER_TEXT = re.compile(r"^[+-]?(\d+(?:\.\d*)?|\.\d+)([eE][+-]?\d+)?$")
 
 
 def coerce_numeric(value):
-    """A number, or text that reads as one, as a number; anything else None."""
+    """A number, or text that reads as one, as a number; anything else None.
+    How a deck's settings read a number; a condition reads one as
+    ``_number`` does."""
     if isinstance(value, (int, float)):
         return value
     if isinstance(value, str):
@@ -61,79 +97,145 @@ def coerce_numeric(value):
     return None
 
 
-def coerce_bool(value):
-    """A bool, or a yes/no word in any case, as a bool; anything else None."""
+def _number(value):
+    """A reading or an authored value as a finite number to compare, or None:
+    a number, or text written as one; never a boolean."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        number = float(value)
+    elif isinstance(value, str) and _NUMBER_TEXT.match(value.strip()):
+        number = float(value.strip())
+    else:
+        return None
+    return number if math.isfinite(number) else None
+
+
+def read_truth(value):
+    """A value read as true or false, or None when it is neither: a boolean
+    is itself, a word on ``TRUE_WORDS`` or ``FALSE_WORDS`` says what it says,
+    and a number is true when it is not zero."""
     if isinstance(value, bool):
         return value
+    if isinstance(value, int):
+        return value != 0
     if isinstance(value, str):
-        return _BOOL_WORDS.get(value.lower())
-    return None
+        word = value.strip().lower()
+        if word in TRUE_WORDS:
+            return True
+        if word in FALSE_WORDS:
+            return False
+    number = _number(value)
+    return None if number is None else number != 0
 
 
-def _both(a, b):
-    """The pair, when neither side is None; else None."""
-    if a is None or b is None:
+def canonical_operator(op):
+    """``op``'s own name (``OPERATORS``): itself, or the one its alias names.
+    None for anything else, a name in another case and one that is not text
+    included."""
+    if not isinstance(op, str):
         return None
-    return a, b
+    canonical = OPERATOR_ALIASES.get(op, op)
+    return canonical if canonical in OPERATORS else None
 
 
-def _as_bools(actual, target):
-    """Both sides as bools, when one is a bool and the other reads as one."""
-    if isinstance(actual, bool) or isinstance(target, bool):
-        return _both(coerce_bool(actual), coerce_bool(target))
-    return None
+class _NotArrived:
+    """The type of ``NOT_ARRIVED``: one value, which prints as its name."""
+
+    __slots__ = ()
+
+    def __repr__(self):
+        return "NOT_ARRIVED"
 
 
-def _as_numbers(actual, target):
-    """Both sides as numbers, when their types differ and both read as one."""
-    if type(actual) is not type(target):
-        return _both(coerce_numeric(actual), coerce_numeric(target))
-    return None
+#: What a condition's value reads as when the key it names holds nothing
+#: (``read_value``): a reading that has not arrived, on the authored side.
+#: Never equal, never ordered, and not equal only in the surface mode.
+NOT_ARRIVED = _NotArrived()
 
 
-def _equality(compare, actual, target):
-    """eq / ne: as bools, else as numbers, else as written."""
-    pair = _as_bools(actual, target) or _as_numbers(actual, target) or (actual, target)
-    return compare(*pair)
+def _booleans_equal(actual, target):
+    """Equal as booleans, when one side is a boolean and both read as one."""
+    if not (isinstance(actual, bool) or isinstance(target, bool)):
+        return None
+    a_bool, t_bool = read_truth(actual), read_truth(target)
+    return None if a_bool is None or t_bool is None else a_bool == t_bool
+
+
+def _numbers_equal(actual, target):
+    """Equal as numbers, when their types differ and both read as one."""
+    if type(actual) is type(target):
+        return None
+    a_num, t_num = _number(actual), _number(target)
+    return None if a_num is None or t_num is None else a_num == t_num
+
+
+def _words_equal(actual, target):
+    """Two words apart from case; anything else as given."""
+    if isinstance(actual, str) and isinstance(target, str):
+        return actual.casefold() == target.casefold()
+    return bool(actual == target)
+
+
+def _same(actual, target):
+    """Whether two values, neither of them None, are equal: as booleans, else
+    as numbers, else as words."""
+    for reading in (_booleans_equal, _numbers_equal):
+        answer = reading(actual, target)
+        if answer is not None:
+            return answer
+    return _words_equal(actual, target)
+
+
+def _equality(op, actual, target, mode):
+    """eq / ne. An authored None compares with nothing; a reading that has
+    not arrived is never equal, and not equal only to a reader that shows or
+    hides."""
+    if target is None:
+        return False
+    if actual is None:
+        return op == "ne" and MODES[mode]
+    return _same(actual, target) == (op == "eq")
+
+
+def _order_number(value):
+    """A value as a number to put in order: ``_number``'s reading, and a
+    boolean as 1 or 0."""
+    return int(value) if isinstance(value, bool) else _number(value)
 
 
 def _ordering(compare, actual, target):
-    """gt / lt / gte / lte: never a match against None; numbers (or text that
-    reads as one) as numbers; anything else as Python orders it, and two
-    values it cannot order are no match."""
+    """gt / lt / gte / lte: never a match against None; as numbers when both
+    read as one, else two words as text, else no match."""
     if actual is None or target is None:
         return False
-    numbers = _both(coerce_numeric(actual), coerce_numeric(target))
-    if numbers is not None:
-        return compare(*numbers)
-    try:
-        return compare(actual, target)
-    except TypeError:
-        return False
+    a_num, t_num = _order_number(actual), _order_number(target)
+    if a_num is not None and t_num is not None:
+        return compare(a_num, t_num)
+    return isinstance(actual, str) and isinstance(target, str) and compare(actual, target)
 
 
-_COMPARISONS = {
-    "eq": functools.partial(_equality, operator.eq),
-    "ne": functools.partial(_equality, operator.ne),
-    "gt": functools.partial(_ordering, operator.gt),
-    "lt": functools.partial(_ordering, operator.lt),
-    "gte": functools.partial(_ordering, operator.ge),
-    "lte": functools.partial(_ordering, operator.le),
-    "truthy": lambda actual, _target: bool(actual),
-    "falsy": lambda actual, _target: not bool(actual),
-}
+_ORDERINGS = {"gt": operator.gt, "lt": operator.lt, "gte": operator.ge, "lte": operator.le}
 
 
-def eval_operator(op, actual, target):
-    """Compare a state value with a condition's value.
+def eval_operator(op, actual, target, mode=DECIDE):
+    """Whether ``actual op target`` holds, for a reader in ``mode``
+    (``MODES``). A ``target`` of ``NOT_ARRIVED`` is a reading that has not
+    arrived.
 
-    Raises ValueError on an unknown operator (callers treat that as no match).
+    Raises ValueError on an operator nobody knows, or one that is not text
+    (callers treat that as no match).
     """
-    op = OPERATOR_ALIASES.get(op, op)
-    compare = _COMPARISONS.get(op)
-    if compare is None:
+    canonical = canonical_operator(op)
+    if canonical is None:
         raise ValueError(f"Unknown condition operator: {op!r}")
-    return compare(actual, target)
+    if canonical in VALUELESS_OPERATORS:
+        return bool(actual) == (canonical == "truthy")
+    if target is NOT_ARRIVED:
+        return canonical == "ne" and MODES[mode]
+    if canonical in _ORDERINGS:
+        return _ordering(_ORDERINGS[canonical], actual, target)
+    return _equality(canonical, actual, target, mode)
 
 
 def referenced_key(value):
@@ -142,6 +244,18 @@ def referenced_key(value):
     text that starts with ``$``. A ``$`` alone names the empty key, which
     never has a value."""
     return value[1:] if isinstance(value, str) and value.startswith("$") else None
+
+
+async def read_value(value, state_get):
+    """A condition's value as ``eval_operator`` compares it: as written, or
+    for one that names a key, what that key holds through ``state_get``, and
+    ``NOT_ARRIVED`` when it holds nothing. A value is read once: text the key
+    holds that starts with ``$`` is compared as that text."""
+    named = referenced_key(value)
+    if named is None:
+        return value
+    target = await state_get(named)
+    return NOT_ARRIVED if target is None else target
 
 
 def condition_state_keys(cond):
@@ -165,16 +279,16 @@ def condition_state_keys(cond):
     return keys
 
 
-async def _all_true(children, state_get, log):
+async def _all_true(children, state_get, log, mode):
     for child in children:
-        if not await eval_condition(child, state_get, log):
+        if not await eval_condition(child, state_get, log, mode):
             return False
     return True
 
 
-async def _any_true(children, state_get, log):
+async def _any_true(children, state_get, log, mode):
     for child in children:
-        if await eval_condition(child, state_get, log):
+        if await eval_condition(child, state_get, log, mode):
             return True
     return False
 
@@ -191,26 +305,25 @@ def _group_conditions(group):
     return [child for child in group if isinstance(child, dict)]
 
 
-async def _key_holds(cond, state_get, log):
+async def _key_holds(cond, state_get, log, mode):
     """Whether a condition's own key compares as it says. No key is false; an
-    unknown operator is false and goes to ``log`` at debug."""
+    operator nobody knows is false and goes to ``log`` at debug."""
     key = cond.get("key")
     if not key:
         return False
     actual = await state_get(key)
-    value = cond.get("value")
-    named = referenced_key(value)
-    target = value if named is None else await state_get(named)
+    target = await read_value(cond.get("value"), state_get)
     try:
-        return eval_operator(cond.get("operator", "eq"), actual, target)
+        return eval_operator(cond.get("operator", "eq"), actual, target, mode)
     except ValueError:
         log(f"Ignoring unknown condition operator {cond.get('operator')!r}", level="debug")
         return False
 
 
-async def eval_condition(cond, state_get, log):
-    """Whether a condition holds, reading state through ``state_get``: every
-    part present (the module docstring). Not a condition at all is false."""
+async def eval_condition(cond, state_get, log, mode=DECIDE):
+    """Whether a condition holds for a reader in ``mode`` (``MODES``),
+    reading state through ``state_get``: every part present (the module
+    docstring). Not a condition at all is false."""
     if not isinstance(cond, dict):
         return False
     groups = [
@@ -219,11 +332,11 @@ async def eval_condition(cond, state_get, log):
         if (children := _group_conditions(cond.get(name)))
     ]
     if not groups:
-        return await _key_holds(cond, state_get, log)
-    if cond.get("key") not in (None, "") and not await _key_holds(cond, state_get, log):
+        return await _key_holds(cond, state_get, log, mode)
+    if cond.get("key") not in (None, "") and not await _key_holds(cond, state_get, log, mode):
         return False
     for combine, children in groups:
-        if not await combine(children, state_get, log):
+        if not await combine(children, state_get, log, mode):
             return False
     return True
 

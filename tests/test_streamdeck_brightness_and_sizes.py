@@ -33,6 +33,7 @@ if str(_PLUGINS_ROOT) not in sys.path:
     sys.path.insert(0, str(_PLUGINS_ROOT))
 
 from control_surfaces.streamdeck import streamdeck_plugin as sd_module  # noqa: E402
+from control_surfaces.streamdeck.conditions import DECIDE  # noqa: E402
 from control_surfaces.streamdeck.deck_profile import (  # noqa: E402
     deck_geometry,
     panel_size,
@@ -209,12 +210,25 @@ async def test_a_rule_without_a_level_is_skipped_before_its_when_is_judged():
     ]})
     judged = []
 
-    async def _judge(cond):
-        judged.append(cond["key"])
+    async def _judge(cond, mode):
+        judged.append((cond["key"], mode))
         return cond["key"] == "var.c"
     plugin._eval_condition = _judge
     assert await plugin._current_brightness_level(_session(plugin)) == 5
-    assert judged == ["var.c"]
+    assert judged == [("var.c", DECIDE)]
+
+
+@pytest.mark.asyncio
+async def test_a_rule_makes_no_decision_before_the_device_reports():
+    """A brightness rule acts: a reading that has not arrived is neither
+    equal nor not equal, so a rule for "not on" waits for the device."""
+    plugin, state, _logs = _plugin({"brightness": 60, "auto_brightness": [
+        {"level": 20, "when": {"key": "device.proj.power", "operator": "ne", "value": "on"}},
+    ]})
+    session = _session(plugin)
+    assert await plugin._current_brightness_level(session) == 60
+    state.set("device.proj.power", "off", source="test")
+    assert await plugin._current_brightness_level(session) == 20
 
 
 @pytest.mark.asyncio
