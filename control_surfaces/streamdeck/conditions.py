@@ -54,6 +54,7 @@ hold (a level, a page, a dial's step), which a reading is not read by.
 import math
 import operator
 import re
+from decimal import Decimal
 
 #: A reader that acts (a deck's ``auto_page`` and ``auto_brightness``) makes
 #: no decision on a reading that has not arrived: never equal, never not
@@ -255,13 +256,40 @@ def same_value(actual, target):
 
 def value_words(value):
     """A value as the touch panel spells it, so a state name and a live value
-    read the same on a deck: a boolean is "true", a whole number has no point
-    (1.0 is "1")."""
+    read the same on a deck: a boolean is "true", and a float is written as
+    JavaScript's ``String()`` writes a number (``_number_words``: 1.0 is "1",
+    0.00001 is "0.00001", 1e21 is "1e+21")."""
     if isinstance(value, bool):
         return "true" if value else "false"
-    if isinstance(value, float) and value.is_integer():
-        return str(int(value))
+    if isinstance(value, float):
+        return _number_words(value)
     return str(value)
+
+
+def _number_words(number):
+    """``String(number)`` in JavaScript: the shortest digits that read back
+    as the number (``repr`` finds the same ones), written with a point from
+    1e-7 up to 1e21 and with an exponent outside that. A float that is no
+    finite number keeps Python's "inf", "-inf" and "nan": no JSON carries one
+    to the panel, and a driver's value map names one that way."""
+    if not math.isfinite(number):
+        return str(number)
+    if number == 0:
+        return "0"
+    _sign, digit_tuple, exponent = Decimal(repr(abs(number))).as_tuple()
+    whole = "".join(map(str, digit_tuple))
+    digits = whole.rstrip("0")
+    point = len(whole) + int(exponent)  # the number is 0.<digits> x 10**point
+    sign = "-" if number < 0 else ""
+    if len(digits) <= point <= 21:
+        return sign + digits + "0" * (point - len(digits))
+    if 0 < point <= 21:
+        return sign + digits[:point] + "." + digits[point:]
+    if -6 < point <= 0:
+        return sign + "0." + "0" * -point + digits
+    power = point - 1
+    mantissa = digits if len(digits) == 1 else digits[0] + "." + digits[1:]
+    return f"{sign}{mantissa}e{'+' if power >= 0 else '-'}{abs(power)}"
 
 
 def match_key(keys, reading):

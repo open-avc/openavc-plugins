@@ -86,7 +86,8 @@ _PAIRS = _equality_pairs()
 #: the words for true and false in other cases, numbers as text in every
 #: spelling, a blank and a nothing.
 _READINGS = [
-    None, True, False, 0, 1, 2, -1, 0.5, 1.0, 1.5, 2.0, 1e16, -0.0,
+    None, True, False, 0, 1, 2, -1, 0.5, 1.0, 1.5, 2.0, 1e16, -0.0, 0.00001, 1e-7, 2.5e-8,
+    1e21, 1.23e22, float("nan"), float("inf"),
     "", " ", "0", "1", "2", "1.0", "1.50", " 5 ", "5", "on", "ON", "On", " on ",
     "off", "Off", "yes", "No", "true", "True", "FALSE", "enabled", "Disabled",
     "standby", "abc", "null", "None",
