@@ -650,9 +650,10 @@ class MyPlugin:
         self.api = api
         # ... setup code ...
 
-    async def stop(self):
-        """Called when the plugin is disabled or server shuts down.
-        Close external connections and release hardware here.
+    async def stop(self, reason=None):
+        """Called when the platform stops the plugin: it was switched off,
+        its settings changed, the server is stopping (6.1.1 lists every
+        reason). Close external connections and release hardware here.
         State keys, subscriptions, and tasks are cleaned up automatically.
         """
         # ... teardown code ...
@@ -665,6 +666,44 @@ chance to release something `start()` opened before it was interrupted — a
 child process, a socket, a serial port — because nothing else holds a reference
 to it. The platform bounds the call and logs anything it raises, so a `stop()`
 that trips over a missing attribute costs a log line and nothing more.
+
+#### 6.1.1 Why the plugin is stopped
+
+In platform releases after 0.41.0, a `stop()` that declares a `reason`
+parameter is handed why the platform is stopping the plugin:
+
+| `reason` | When |
+|----------|------|
+| `switched_off` | The plugin was switched off: in the Programmer, by the AI assistant, or by loading a project that has it switched off. |
+| `not_in_project` | The project no longer lists the plugin: its settings were removed from the project, or a project was loaded that does not have it. |
+| `removed` | The plugin is being uninstalled while it runs. A plugin the project has switched on must be switched off before it can be uninstalled, so most plugins hear `switched_off` first and are not running when they are removed. |
+| `settings` | The plugin is being restarted to take new settings. `start()` follows. |
+| `update` | A new version of the plugin is being installed. |
+| `server_stopping` | The server is stopping or restarting. |
+| `failures` | The platform stopped the plugin after 10 consecutive callback failures (6.5). |
+| `start_failed` | The plugin's own `start()` raised or timed out. |
+
+Most plugins close the same things whatever the reason and can ignore it. It
+matters to a plugin that keeps something running outside the server, such as a
+helper process, and wants to leave it running through a restart or an update
+and end it only when someone switches the plugin off:
+
+```python
+    async def stop(self, reason=None):
+        await self.connection.close()
+        if reason == "switched_off":
+            await end_helper(self.api.config)
+```
+
+Write the parameter as `reason=None`. An earlier platform calls `stop()` with
+nothing, so the plugin runs there as it did and needs no `min_openavc_version`.
+The platform passes `reason` by keyword, and only to a `stop()` that declares a
+parameter of that name: a `stop(self)` is called as before, and so is a
+`stop(self, **kwargs)`.
+
+A plugin that is not running has no instance to stop. See
+`on_switched_off_while_stopped` in 6.2 for the plugin that is switched off
+while it is not running.
 
 **`start()` returns as soon as the plugin is set up; it never waits on the
 network.** Saving the plugin's settings restarts it and waits for `start()`
@@ -750,6 +789,25 @@ class WeatherPlugin:
         if not isinstance(config.get("rules", []), list):
             problems.append("rules is not a list, so no rule runs.")
         return problems
+
+    @classmethod
+    async def on_switched_off_while_stopped(cls, config):
+        """Optional. The plugin was switched off while it was not running.
+
+        A plugin is not running, though the project has it switched on, when
+        its start() failed or the platform stopped it after repeated callback
+        failures. When someone then switches it off (the Programmer, the AI
+        assistant, a loaded project that has it switched off), there is no
+        instance to call stop() on, so OpenAVC calls this on the class. A
+        running plugin is told through stop(reason="switched_off") instead,
+        never both. You are handed a copy of the plugin's saved settings,
+        with saved logins filled in, and no api. It must be async; the
+        platform gives it 10 seconds and logs anything it raises. Define it
+        when stop() does something for "switched_off" that still has to
+        happen when the plugin is not running. Optional: an earlier platform
+        never calls it, so adding it raises no `min_openavc_version`.
+        """
+        await end_helper(config)
 ```
 
 ### 6.3 Lifecycle Flow
@@ -759,7 +817,7 @@ class WeatherPlugin:
 3. **Enable:** User enables plugin in IDE. If required config fields lack defaults, a Setup Dialog appears.
 4. **Start:** `PluginAPI` created with declared capabilities. `start(api)` called.
 5. **Running:** Plugin responds to state changes, events, etc. Config changes call `on_config_changed` when defined (hot apply); otherwise they trigger a restart.
-6. **Stop:** `stop()` called. All subscriptions, state keys, and background tasks automatically cleaned up.
+6. **Stop:** `stop()` called, with the reason when it takes one (6.1.1). All subscriptions, state keys, and background tasks automatically cleaned up.
 
 ### 6.4 Automatic Cleanup
 
@@ -1423,6 +1481,13 @@ async def test_my_plugin():
     # Stop plugin
     await harness.stop_plugin(plugin)
 ```
+
+`harness.stop_plugin(plugin, "switched_off")` hands `stop()` a reason the way
+the platform does (6.1.1); an unknown reason raises `ValueError`. With no
+reason, `stop()` is called with nothing, as an earlier platform calls it.
+`await harness.switch_off_while_stopped(MyPlugin, config)` calls the class's
+`on_switched_off_while_stopped` with a copy of `config`, and returns `False`
+when the class does not define it.
 
 ### Tests in this repository
 
