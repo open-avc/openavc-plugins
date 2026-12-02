@@ -56,6 +56,8 @@ category/
     ├── my_plugin_plugin.py    # Plugin class (naming: <id>_plugin.py)
     ├── plugin.json            # Manifest (mirrors PLUGIN_INFO for the catalog)
     ├── README.md              # Usage documentation
+    ├── drivers/               # Optional: drivers installed with the plugin
+    │   └── my_plugin_gateway.avcdriver
     └── panel/                 # Optional: custom UI files for panel elements
         ├── index.html
         ├── style.css
@@ -65,6 +67,16 @@ category/
 **File naming:** Name the main Python file `<id>_plugin.py` (e.g., `mqtt_bridge_plugin.py`); this repository finds plugin folders by it. OpenAVC takes the plugin's class from the first file that holds one, in this order: `__init__.py`, `<folder>_plugin.py`, then the folder's other `.py` files by name (not those starting with `_`). `validate.py` checks that same file.
 
 **Splitting across files:** Each plugin is loaded inside its own package namespace, so import sibling modules with a **relative import** — `from . import helpers` or `from .helpers import Thing`. A bare `import helpers` will not resolve: the plugin's directory is not added to `sys.path` (that's what isolates your helper modules from another plugin shipping a file with the same name). Relative imports work both at module top level and lazily inside methods.
+
+**Drivers in the plugin:** A plugin whose controls belong on a device (so panels, macro steps and scripts reach them as they reach any equipment) includes the driver for it. Every `.avcdriver` file and Python driver in the plugin's `drivers` folder is installed with the plugin, whether or not the plugin is enabled. Write each one as any driver is written (see `AGENTS.md` in the `openavc-drivers` repository) and check it with `python -m openavc.drivers.check <path>` from an openavc checkout.
+
+- Add Device and Devices > Drivers > Installed name the plugin on the driver. It is updated and uninstalled with the plugin, never on its own.
+- The plugin can't be uninstalled while a device in the project uses one of its drivers.
+- Give each driver an ID no other driver has, prefixed with the plugin's ID (`my_plugin_gateway`). A driver whose ID is already on the system is not loaded, and the Log says so. A Python driver file also needs a file name no other loaded driver file has.
+- A project with a device on one of them lists the plugin among what it depends on, so an export bundles the plugin.
+- A driver file can't import the plugin's modules. It reaches the plugin as it would reach equipment, for example a TCP port the plugin listens on at `127.0.0.1`.
+
+The plugin adds a device of one of its drivers with `api.add_device()` (section 5.3). The `drivers` folder is read by platform releases after 0.41.0; an earlier one ignores it.
 
 ---
 
@@ -424,7 +436,19 @@ outcome = await api.macro_execute("all_off")
 # Send a command to a device (requires: device_command)
 result = await api.device_command("projector1", "power_on")
 result = await api.device_command("switcher1", "set_input", {"input": 3})
+
+# Add a device of a driver in the plugin's own drivers folder (no capability;
+# platform releases after 0.41.0, feature-detect with getattr)
+await api.add_device(
+    "my_plugin_gateway", "lighting_gateway", "Lighting Gateway", {"host": "127.0.0.1", "port": 9000},
+)
 ```
+
+`add_device(driver_id, device_id, name="", config=None)` adds the device to the project as Add Device would: `config` holds the settings Add Device saves, and `name` defaults to the device ID. From then on it is an ordinary device that the integrator renames, edits and can delete.
+
+- `driver_id` must be a driver in the plugin's own `drivers` folder (section 2). Any other raises `PluginPermissionError`.
+- A device ID already in the project raises `ValueError`. Add the device once (the first time the plugin runs in a project, noted in its config) rather than at every start, and catch the error where the device may already be there.
+- The device is added before the call returns, unless the platform is applying a project change or stopping at that moment: then it is added right after the change, and a refusal shows only in the log. `start()` runs either way, so don't rely on the device being there on the next line.
 
 ### 5.4 Background Task Methods
 
@@ -1489,6 +1513,11 @@ reason, `stop()` is called with nothing, as an earlier platform calls it.
 `on_switched_off_while_stopped` with a copy of `config`, and returns `False`
 when the class does not define it.
 
+`harness.added_devices` lists what the plugin added with `api.add_device()`,
+in order: each a dict of `driver_id`, `device_id`, `name` and `config`. The
+harness has no project and no `drivers` folder, so it takes any driver ID and
+raises `ValueError` only for a device ID it already holds.
+
 ### Tests in this repository
 
 `tests/` runs in CI on the current OpenAVC platform (`main`), with pytest and pytest-asyncio, every library the plugins' `PLUGIN_INFO` declares (`scripts/plugin_requirements.py`, which reads them as OpenAVC does when it installs a plugin), and node with jsdom (`npm ci` in the platform's `openavc/web/programmer`). The run sets `OPENAVC_REQUIRE_PLATFORM=1`, under which any skipped test fails it (`tests/conftest.py`), so a test can rely on those and nothing else. Locally, an openavc checkout beside this repository is found automatically (`OPENAVC_PLATFORM_ROOT` names another), and a test that needs something missing skips.
@@ -1959,6 +1988,7 @@ class OccupancySensorPlugin:
 | Raising `RuntimeError("Enter the API key...")` from `start()` | Raise `PluginRefusal` (section 6.1). The AI assistant answers only with a refusal's sentence; for anything else it says the plugin couldn't start and points at the Log. |
 | Manually cleaning up subscriptions in `stop()` | Cleanup is automatic. Only close external connections in `stop()`. |
 | Subscribing to `*` (everything) | Use narrow patterns. Broad subscriptions cause unnecessary callback overhead. |
+| Calling `api.add_device()` at every start | The integrator may have deleted the device on purpose, and an ID already in the project raises `ValueError`. Add it once and note that in the plugin's config (section 5.3). |
 | Opening a connection to AV equipment without asking `api.local_address(host)` | On a computer with several networks, Settings > Network > Reach devices through sends device traffic out one adapter, and an unbound socket ignores it. Bind every connection to a device to the answer (section 5.8); leave internet services unbound. |
 
 ### Configuration
