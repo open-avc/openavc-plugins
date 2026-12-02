@@ -448,7 +448,7 @@ await api.add_device(
 
 - `driver_id` must be a driver in the plugin's own `drivers` folder (section 2). Any other raises `PluginPermissionError`.
 - A device ID already in the project raises `ValueError`. Add the device once (the first time the plugin runs in a project, noted in its config) rather than at every start, and catch the error where the device may already be there.
-- The device is added before the call returns, unless the platform is applying a project change or stopping at that moment: then it is added right after the change, and a refusal shows only in the log. `start()` runs either way, so don't rely on the device being there on the next line.
+- The device is added before the call returns, unless the platform is applying a project change or stopping at that moment: then it is added right after the change, and a refusal shows only in the log. `start()` runs inside a change when the plugin is enabled, when a project is opened and when a settings change restarts it, and outside one when the server starts or the plugin is updated, so don't rely on the device being there on the next line.
 
 ### 5.4 Background Task Methods
 
