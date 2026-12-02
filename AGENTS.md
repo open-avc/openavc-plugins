@@ -877,7 +877,7 @@ Plugins can extend the Programmer IDE with UI elements by defining an `EXTENSION
 
 **Validation (enforced at enable time and by `validate.py`):** `EXTENSIONS` must be a dict. Each key must be one of `views`, `device_panels`, `status_cards`, `context_actions`, `panel_elements`, and each value must be a list of dicts. Every entry needs an identifier — `id` for all types except `panel_elements`, which uses `type` — and that identifier must be unique within its type in your plugin; another plugin may use the same one. A malformed `EXTENSIONS` makes the plugin fail to enable (it won't silently break the extensions other plugins contribute), and none of its entries reach the IDE or the panel.
 
-**Fields (checked by `validate.py`; OpenAVC still starts a plugin that breaks them):** each entry may hold only the fields its type documents below, and `validate.py` names a misspelled or unknown one. A view and a device panel need a `renderer` (a view: `surface`, `state_table`, `log` or `video_streams`; a device panel: `state_table` or `log`); a context action's `context` is `global`, `device` or `plugin`. Every state key an entry names must be one of the plugin's own, under `plugin.<plugin_id>.`: a `state_pattern`, a status card metric's `key`, a panel element setting's `options_source`. OpenAVC serves one outside it as the namespace's own pattern, or leaves the metric or the options off. A panel element's `type` takes letters, digits, `_` and `-` only.
+**Fields (checked by `validate.py`; OpenAVC still starts a plugin that breaks them):** each entry may hold only the fields its type documents below, and `validate.py` names a misspelled or unknown one. A view and a device panel need a `renderer` (a view: `surface`, `state_table`, `log`, `video_streams` or `page`; a device panel: `state_table` or `log`), and a `page` view needs its `page` file (7.2.1); a context action's `context` is `global`, `device` or `plugin`. Every state key an entry names must be one of the plugin's own, under `plugin.<plugin_id>.`: a `state_pattern`, a status card metric's `key`, a panel element setting's `options_source`. OpenAVC serves one outside it as the namespace's own pattern, or leaves the metric or the options off. A panel element's `type` takes letters, digits, `_` and `-` only.
 
 ### 7.1 Status Cards
 
@@ -911,7 +911,7 @@ EXTENSIONS = {
             "id": "mqtt_monitor",
             "label": "MQTT Monitor",       # Sidebar label
             "icon": "activity",             # Lucide icon name
-            "renderer": "state_table",      # surface | state_table | log | video_streams
+            "renderer": "state_table",      # surface | state_table | log | video_streams | page
             "state_pattern": "plugin.mqtt.*",  # For state_table renderer
         },
     ],
@@ -922,6 +922,75 @@ EXTENSIONS = {
 (the streams REST client is already part of the IDE). Declaring it is what puts
 Video Streams in the sidebar; a system without the plugin gains no entry. It
 takes no other fields, and only `video_panel` has a reason to ask for it.
+
+#### 7.2.1 A page of the plugin's own (`renderer: "page"`)
+
+For an editor or a dashboard the built-in kinds cannot draw, the plugin ships its own HTML page. The IDE lists the view in the sidebar and shows the page in a sandboxed iframe that fills the view. Platform releases after 0.41.0; an earlier one lists the view and says its renderer is not supported.
+
+```python
+EXTENSIONS = {
+    "views": [
+        {
+            "id": "designer",
+            "label": "Widget Designer",
+            "renderer": "page",
+            "page": "ui/designer.html",                    # required: a file in the plugin's folder
+            "state_pattern": "plugin.my_plugin.design.*",  # optional: the own state keys the page is sent (default: all)
+            "sandbox_permissions": ["allow-same-origin"],  # optional, same tokens as a panel element (section 10)
+            "allow_features": ["fullscreen"],              # optional, same tokens as a panel element
+            "ext_auth": True,                              # optional: hand the page a token for the plugin's /ext/* routes
+        },
+    ],
+}
+```
+
+- `page` is a relative path to an `.html` file inside the plugin's folder, with `/` between folders: no leading `/`, no `..`, no folder starting with `.`. It and everything it loads are served from `/api/plugins/{plugin_id}/files/{path}`, so relative links work.
+- The iframe is `sandbox="allow-scripts"` plus the `sandbox_permissions` declared, cut down by the server to the panel element lists (section 10, Security). A page that calls the plugin's own routes needs `allow-same-origin` (a trust grant, shown with the plugin's permissions) and `ext_auth`.
+
+**Messages the page receives** (`window.addEventListener('message', ...)`, read `event.data`):
+
+| Type | When | Payload |
+|------|------|---------|
+| `openavc:init` | The page loaded, or asked with `openavc:request-init` | `{plugin_id, view_id, theme, scheme, state, ext_token}` |
+| `openavc:state` | One of the plugin's own state keys changed | `{key, value}`; `value` is `null` when the key is gone |
+| `openavc:theme` | The IDE's theme changed while the page is open | `{theme, scheme}` |
+| `openavc:token` | A few minutes before the token ends | `{ext_token}`: the next one |
+
+`theme` is a dict of the IDE's CSS variables and `scheme` is `"dark"` or `"light"`. Set each variable on `document.documentElement` and the page matches the IDE in both themes: `--bg-base`, `--bg-surface`, `--bg-elevated`, `--bg-hover`, `--bg-selected`, `--text-primary`, `--text-secondary`, `--text-muted`, `--text-on-accent`, `--accent`, `--accent-hover`, `--accent-dim`, `--accent-bg`, `--accent-bg-hover`, `--color-success`, `--color-warning`, `--color-error`, `--color-info` (each with a `-bg` version), `--border-color`, `--border-radius`, `--font-family`, `--font-mono`, `--font-size-sm`, `--font-size-base`, `--font-size-lg`.
+
+`state` is the plugin's own state (`plugin.<plugin_id>.*`, or what `state_pattern` matches). There is no live socket for plugin routes: publish what the page should follow with `api.state_set()` and read it from `openavc:state`.
+
+**Messages the page sends** (`parent.postMessage({...}, '*')`):
+
+| Type | Purpose | Payload |
+|------|---------|---------|
+| `openavc:unsaved` | Say whether the page holds unsaved changes | `{unsaved}`: `true` or `false` |
+| `openavc:navigate` | Open another IDE view | `{view}`: `dashboard`, `project`, `devices`, `variables`, `ui-builder`, `macros`, `scripts`, `plugins`, `isc`, `ai`, `cloud`, `log`, `settings`, `updates` |
+| `openavc:request-init` | Ask for `openavc:init` again, with a new token | none |
+| `openavc:error` | Show the person a failure | `{message}` |
+
+While the page has said `unsaved: true`, the IDE asks before leaving the view (Stay / Discard & Leave) and the browser asks before the tab closes; send `unsaved: false` once saved. The page is loaded again each time the view opens, so keep what must last on the server. Key presses in the page stay in the page (its own shortcuts and undo). The panel element bridge (`openavc:action`) is not part of a page: a page acts through the plugin's own routes.
+
+**Calling the plugin's own routes** (registered with `api.register_router()`, section 5):
+
+```javascript
+// .../files/ui/designer.html -> .../ext
+const EXT = location.pathname.replace(/\/files\/.*$/, '/ext');
+let token;
+window.addEventListener('message', (event) => {
+  const msg = event.data;
+  if (msg.type === 'openavc:init' || msg.type === 'openavc:token') token = msg.ext_token;
+});
+async function getDesign() {
+  const res = await fetch(EXT + '/design', {
+    headers: token ? { 'x-openavc-plugin-token': token } : {},
+  });
+  if (res.status === 401) { parent.postMessage({ type: 'openavc:request-init' }, '*'); return null; }
+  return res.json();
+}
+```
+
+On a system with no Programmer password the token is absent and the routes need none. The page cannot send the IDE's own sign-in, so a route called without the token answers 401 there.
 
 ### 7.3 Device Panels
 
