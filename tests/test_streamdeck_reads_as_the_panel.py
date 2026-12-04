@@ -17,7 +17,7 @@ platform's own functions:
 - the two-state form: active when the reading equals ``condition.equals``
   (the rule's ``eq``), never without one;
 - a toggle: on when its key reads its ``toggle_value``, as the server's own
-  account of a panel's toggle press decides (``ui_events.resolve_press``),
+  account of a panel's toggle press decides (``press_rule.resolve_press``),
   and never while the device behind the key is away;
 - a live value: spelled as the platform spells one for the panel
   (``value_words``: ``true``, ``1``), and ``--`` before the device reports;
@@ -56,7 +56,7 @@ if str(REPO_ROOT) not in sys.path:
 try:
     from openavc.core import condition_eval
     from openavc.core.monitors import as_number
-    from openavc.core.ui_events import resolve_press
+    from openavc.core.press_rule import resolve_press
     from openavc.drivers.spec import CHILD_RESERVED_PROPS, PLATFORM_DEVICE_KEYS
     from openavc.ui import reading_offline as platform_offline
 except ModuleNotFoundError:
