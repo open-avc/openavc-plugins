@@ -77,7 +77,7 @@
         "control_surfaces/streamdeck/reading_offline.py": "2c5d2d1b6fa1247b677712bf90ed41dbd8b0b8607bcfca39094894ec14d290ab",
         "control_surfaces/streamdeck/references.py": "c03c95209616efddaad4f8a568826af7c0b3be4dde8618f8d494285aabc4024f",
         "control_surfaces/streamdeck/screens.py": "1115573dd87962a406c3fe26bc0a10e935938eda075cfc2d91cee1139ccfff88",
-        "control_surfaces/streamdeck/streamdeck_plugin.py": "52838d24313a2e46e1b50c448b747572279921ddcaaf2116468865aad9864374",
+        "control_surfaces/streamdeck/streamdeck_plugin.py": "14f13dc05fe5292fa0f95903a0ad47300fb0c574dbcb58df2f3f89a2d3374fc3",
         "control_surfaces/streamdeck/virtual_deck.py": "61e9cd9663a73eb1c7068ea0d7d8ce67718f0fa696f24617358db6bbb4a39aef",
         "control_surfaces/streamdeck/watch_keys.py": "1b2ccb2d7a2fa9891d7069dc7c1ff2e1d27a0a9b0e05c042dc9270a26c63dc6f"
       }
