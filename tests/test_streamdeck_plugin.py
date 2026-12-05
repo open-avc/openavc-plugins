@@ -21,6 +21,7 @@ which is what pulls in those libraries.
 Run from the openavc-plugins root: pytest tests/test_streamdeck_plugin.py -v
 """
 
+import itertools
 import sys
 from pathlib import Path
 
@@ -47,6 +48,7 @@ from control_surfaces.streamdeck.conditions import (  # noqa: E402
     eval_operator,
 )
 from control_surfaces.streamdeck.virtual_deck import VIRTUAL_MODELS  # noqa: E402
+from control_surfaces.streamdeck.declared_decks import virtual_deck_entries  # noqa: E402
 from control_surfaces.streamdeck.looks import hex_to_rgb, lighten_hex  # noqa: E402
 from control_surfaces.streamdeck.key_entries import press_actions  # noqa: E402
 from control_surfaces.streamdeck.pages import key_target_page  # noqa: E402
@@ -2242,6 +2244,61 @@ def test_virtual_deck_entries_validation():
     ]
 
 
+def test_a_virtual_deck_model_that_is_not_text_makes_no_deck():
+    # The watchdog reads this list at the top of every tick, so a model it
+    # cannot look up must be skipped, not stop every deck's health check.
+    plugin, _state = _make_plugin({"virtual_decks": [
+        {"model": ["Stream Deck XL"], "serial": "A"},
+        {"model": {"name": "Stream Deck XL"}, "serial": "B"},
+        {"model": "Stream Deck XL", "serial": "A"},
+    ]})
+    assert plugin._virtual_deck_entries() == [
+        {"model": "Stream Deck XL", "serial": "A"},
+    ]
+
+
+# Every shape an entry of virtual_decks can take, and lists of them, for the
+# check and the watchdog to read alike.
+_VIRTUAL_ENTRIES = [
+    None, True, 3, "Stream Deck XL", ["Stream Deck XL"], {},
+    {"model": "Stream Deck XL", "serial": "A"},
+    {"model": "Stream Deck Mini", "serial": "A"},
+    {"model": "Stream Deck XL", "serial": "A b"},
+    {"model": "Stream Deck XL", "serial": "Ab"},
+    {"model": "Stream Deck XL", "serial": "!!"},
+    {"model": "Stream Deck XL"},
+    {"model": "bogus", "serial": "A"},
+    {"model": "bogus", "serial": "C"},
+    {"model": None, "serial": "C"},
+    {"model": 7, "serial": "C"},
+    {"model": True, "serial": "C"},
+    {"model": ["Stream Deck XL"], "serial": "C"},
+    {"model": {"Stream Deck XL": 1}, "serial": "C"},
+    {"model": "Stream Deck Neo", "serial": "C"},
+    {"model": "Stream Deck Neo", "serial": 5},
+    {"model": "Stream Deck Neo", "serial": ["D"]},
+]
+
+
+def _virtual_lists():
+    """Every list of one or two entries, and every seventh of three."""
+    yield from itertools.product(_VIRTUAL_ENTRIES, repeat=1)
+    yield from itertools.product(_VIRTUAL_ENTRIES, repeat=2)
+    yield from itertools.islice(itertools.product(_VIRTUAL_ENTRIES, repeat=3), 0, None, 7)
+
+
+def test_the_check_names_exactly_the_virtual_entries_the_watchdog_skips():
+    for entries in _virtual_lists():
+        raw = [dict(e) if isinstance(e, dict) else e for e in entries]
+        made = virtual_deck_entries(raw)
+        problems = StreamDeckPlugin.validate_config({"virtual_decks": raw})
+        named = {
+            i for i in range(len(raw))
+            if any(p.startswith((f"virtual_decks[{i}] ", f"virtual_decks[{i}]:")) for p in problems)
+        }
+        assert len(made) + len(named) == len(raw), (raw, made, problems)
+
+
 def test_virtual_deck_serial_sanitized():
     plugin, _state = _make_plugin({"virtual_decks": [
         {"model": "Stream Deck Mini", "serial": "My Deck.1"},
@@ -4162,13 +4219,25 @@ _EXACT = [
          'virtual_decks[0]: model 7 is not a virtual deck model (Stream Deck Neo, Stream Deck Mini, Stream Deck MK.2, Stream Deck XL, Stream Deck +, Stream Deck Pedal), so no deck is created for it.',
          'virtual_decks[0] has no serial made of letters, digits, - or _, so no deck is created for it.',
      ]),
-    # The reader skips the first entry (no such model), so serial A is free
-    # and the second entry does make a deck: this sentence is wrong. It is
-    # pinned so the check cannot change without someone deciding it should.
+    # The first entry makes no deck, so serial A is free and the second
+    # entry makes the XL deck A: only the first is named.
     ('virtual repeat after a bad model', _set(["virtual_decks"], [{"model": "bogus", "serial": "A"}, {"model": "Stream Deck XL", "serial": "A"}]),
      [
          'virtual_decks[0]: model "bogus" is not a virtual deck model (Stream Deck Neo, Stream Deck Mini, Stream Deck MK.2, Stream Deck XL, Stream Deck +, Stream Deck Pedal), so no deck is created for it.',
-         'virtual_decks[1] repeats serial A, so no second deck is created.',
+     ]),
+    # An entry with no model the plugin has makes no deck whatever its
+    # serial, so its serial repeating an earlier deck's is not a reason.
+    ('virtual bad model repeating a deck', _append(["virtual_decks"], {"model": "bogus", "serial": "VIRT-1"}),
+     [
+         'virtual_decks[1]: model "bogus" is not a virtual deck model (Stream Deck Neo, Stream Deck Mini, Stream Deck MK.2, Stream Deck XL, Stream Deck +, Stream Deck Pedal), so no deck is created for it.',
+     ]),
+    ('virtual deck model a list', _set(["virtual_decks", 0, "model"], ["Stream Deck XL"]),
+     [
+         'virtual_decks[0]: model list is not a virtual deck model (Stream Deck Neo, Stream Deck Mini, Stream Deck MK.2, Stream Deck XL, Stream Deck +, Stream Deck Pedal), so no deck is created for it.',
+     ]),
+    ('virtual deck model an object', _set(["virtual_decks", 0, "model"], {"name": "Stream Deck XL"}),
+     [
+         'virtual_decks[0]: model dict is not a virtual deck model (Stream Deck Neo, Stream Deck Mini, Stream Deck MK.2, Stream Deck XL, Stream Deck +, Stream Deck Pedal), so no deck is created for it.',
      ]),
     ('network_decks not a list', _set(["network_decks"], "192.0.2.20"),
      [

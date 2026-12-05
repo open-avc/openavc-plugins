@@ -27,14 +27,26 @@ def virtual_serial(item):
     return re.sub(r"[^A-Za-z0-9_-]", "", str(item.get("serial", "")))
 
 
+def virtual_model(item):
+    """The model a ``virtual_decks`` entry names, or None when it is not one
+    VIRTUAL_MODELS has. A model that is not text is no model: a list or an
+    object there makes no deck rather than stopping the lookup."""
+    model = item.get("model")
+    if isinstance(model, str) and model in VIRTUAL_MODELS:
+        return model
+    return None
+
+
 def _virtual_deck(item):
-    """The ``{model, serial}`` one entry declares, or None when it names no
-    model VIRTUAL_MODELS has or no serial."""
+    """The ``{model, serial}`` one entry declares, or None when it is not an
+    object, names no model (virtual_model) or gives no serial (virtual_serial).
+    The config check reads each entry through this too, so it names exactly
+    the entries the watchdog skips."""
     if not isinstance(item, dict):
         return None
-    model = item.get("model")
+    model = virtual_model(item)
     serial = virtual_serial(item)
-    if model not in VIRTUAL_MODELS or not serial:
+    if model is None or not serial:
         return None
     return {"model": model, "serial": serial}
 

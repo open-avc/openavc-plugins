@@ -24,7 +24,9 @@ import json
 
 from .brightness import DEFAULT_LEVEL
 from .conditions import KNOWN_OPERATORS, coerce_numeric
-from .declared_decks import endpoint_key, network_endpoint, virtual_serial
+from .declared_decks import (
+    _virtual_deck, endpoint_key, network_endpoint, virtual_model, virtual_serial,
+)
 from .dials import DIAL_ACTIONS, ZONE_ACTIONS
 from .key_entries import ACTION_KINDS, unwrap_binding, write_door
 from .key_press import KEY_MODES
@@ -549,30 +551,33 @@ def _deck_setting_problems(entry, path):
 # ──── The deck lists ────
 
 
-def _virtual_serial_problems(serial, path, seen):
-    if not serial:
-        problems = [
+def _why_no_virtual_deck(item, path):
+    """Each part of an object entry that keeps it from making a deck."""
+    problems = []
+    if virtual_model(item) is None:
+        problems.append(
+            f"{path}: model {_shown(item.get('model'))} is not a virtual deck model "
+            f"({', '.join(VIRTUAL_MODELS)}), so no deck is created for it."
+        )
+    if not virtual_serial(item):
+        problems.append(
             f"{path} has no serial made of letters, digits, - or _, so no deck is created for it."
-        ]
-    elif serial in seen:
-        problems = [f"{path} repeats serial {serial}, so no second deck is created."]
-    else:
-        problems = []
-    seen.add(serial)
+        )
     return problems
 
 
 def _virtual_deck_problems(item, path, seen):
+    """One ``virtual_decks`` entry, read as the watchdog reads it: a serial is
+    taken only by an entry that makes a deck."""
     if not isinstance(item, dict):
         return [f"{path} is not an object, so no deck is created for it."]
-    problems = []
-    model = item.get("model")
-    if model not in VIRTUAL_MODELS:
-        problems.append(
-            f"{path}: model {_shown(model)} is not a virtual deck model "
-            f"({', '.join(VIRTUAL_MODELS)}), so no deck is created for it."
-        )
-    return problems + _virtual_serial_problems(virtual_serial(item), path, seen)
+    deck = _virtual_deck(item)
+    if deck is None:
+        return _why_no_virtual_deck(item, path)
+    if deck["serial"] in seen:
+        return [f"{path} repeats serial {deck['serial']}, so no second deck is created."]
+    seen.add(deck["serial"])
+    return []
 
 
 def _network_deck_problems(item, path, seen):
