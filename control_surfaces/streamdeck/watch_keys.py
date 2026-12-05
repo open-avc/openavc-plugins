@@ -38,9 +38,8 @@ from .key_entries import (
     global_buttons,
     objects,
     page_buttons,
-    unwrap_binding,
 )
-from .key_press import macros_run
+from .key_press import macros_run, press_entry
 from .reading_offline import with_presence
 from .screens import info_items
 
@@ -88,8 +87,8 @@ def button_keys(btn):
     if not isinstance(bindings, dict):
         return with_presence(keys)
     keys += _feedback_key(bindings)
-    press = unwrap_binding(bindings.get("press"))
-    if isinstance(press, dict) and press.get("toggle_key"):
+    press = press_entry(bindings)
+    if press.get("toggle_key"):
         keys.append(press["toggle_key"])
     return with_presence(keys) + condition_state_keys(bindings.get("visible_when"))
 

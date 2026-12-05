@@ -8,10 +8,16 @@ server runs what arrives (its ``core/ui_events.py``, ``action_slots``). A
 deck does both itself, so this module is its copy of both, for a key's
 ``press`` binding (a list of actions, or one action written alone):
 
-- **The mode** (``key_mode``) is the first action's (``press_entry``), as
-  the deck reads a press everywhere: a tap when none is written, a tap for a
-  toggle with no key to watch, and a tap for a mode no key has
-  (``KEY_MODES``), which the config check says.
+- **The first action** (``press_entry``, found by ``press_entry_at``) is
+  the press list's first action object, an entry that is not one skipped.
+  It is the one reading of a key's first action: the press, the state keys
+  the key watches (watch_keys.py), its toggle label (the plugin's render),
+  its page highlight (pages.py) and the config check all ask it, and the
+  Programmer's key editor reads a deck key the same way.
+- **The mode** (``key_mode``) is the first action's: a tap when none is
+  written, a tap for a toggle with no key to watch, and a tap for a mode no
+  key has (``KEY_MODES``), which the config check says. A mode written on a
+  later action is never read.
 - **What a press sends** (``sends``): its press (``PRESS``) in every mode,
   at the press, again at each repeat of a hold-repeat, and at the release of
   a short tap-and-hold; a toggle's Off (``TOGGLE_OFF``) only from a toggle
@@ -55,11 +61,27 @@ def _actions(bindings):
     return action_list(bindings.get("press")) if isinstance(bindings, dict) else []
 
 
+def press_entry_at(press):
+    """Where a key's first action sits in its press binding (a list of
+    actions, or one action written alone): the index of the list's first
+    action object, 0 for one action written alone, None when it holds no
+    action object."""
+    if isinstance(press, dict):
+        return 0
+    if not isinstance(press, list):
+        return None
+    return next((i for i, entry in enumerate(press) if isinstance(entry, dict)), None)
+
+
 def press_entry(bindings):
     """The press action that carries a key's mode and its settings: the first
-    action object of its press binding, an empty object when it has none."""
-    actions = _actions(bindings)
-    return actions[0] if actions else {}
+    action object of its press binding (``press_entry_at``), an empty object
+    when it has none."""
+    press = bindings.get("press") if isinstance(bindings, dict) else None
+    at = press_entry_at(press)
+    if at is None:
+        return {}
+    return press[at] if isinstance(press, list) else press
 
 
 def key_mode(bindings):

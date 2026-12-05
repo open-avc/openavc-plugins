@@ -428,7 +428,10 @@ def test_a_page_key_lights_for_the_page_int_makes_of_its_first_press_navigate():
     assert target(_press(_nav("__next_page__"))) is None
     assert target(_press(_nav(None))) is None
     assert target(_press({"action": "macro", "page": 3})) is None
-    assert target(_press("x", _nav(3))) is None
+    # The first object of the press is the one the press runs.
+    assert target(_press("x", _nav(3))) == 3
+    assert target(_press(5, None, _nav(2))) == 2
+    assert target(_press(5)) is None
     assert target({"bindings": "x"}) is None
     assert target({}) is None
 

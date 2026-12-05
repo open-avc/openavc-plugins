@@ -51,6 +51,7 @@ from control_surfaces.streamdeck.virtual_deck import VIRTUAL_MODELS  # noqa: E40
 from control_surfaces.streamdeck.declared_decks import virtual_deck_entries  # noqa: E402
 from control_surfaces.streamdeck.looks import hex_to_rgb, lighten_hex  # noqa: E402
 from control_surfaces.streamdeck.key_entries import press_actions  # noqa: E402
+from control_surfaces.streamdeck.key_press import press_entry, press_entry_at  # noqa: E402
 from control_surfaces.streamdeck.pages import key_target_page  # noqa: E402
 from control_surfaces.streamdeck.screens import info_items  # noqa: E402
 from control_surfaces.streamdeck.watch_keys import button_watches_key  # noqa: E402
@@ -536,6 +537,18 @@ def test_press_actions_absent_or_invalid():
     assert press_actions({"press": ["x", {"action": "macro", "macro": "a"}]}) == [
         {"action": "macro", "macro": "a"}
     ]
+
+
+def test_the_press_reads_its_first_action_object_wherever_it_sits():
+    assert press_entry_at([{"action": "macro"}, {"mode": "toggle"}]) == 0
+    assert press_entry_at({"action": "macro"}) == 0
+    assert press_entry_at(["x", 5, None, {"mode": "toggle"}]) == 3
+    assert press_entry_at([{}]) == 0
+    for press in (["x"], [], None, "x", 5):
+        assert press_entry_at(press) is None, press
+    first = {"mode": "toggle", "toggle_key": "var.on"}
+    assert press_entry({"press": ["x", first, {"mode": "tap"}]}) is first
+    assert press_entry({"press": ["x"]}) == {}
 
 
 # ──── Press execution: tap fires every action, in order ────
@@ -4331,6 +4344,39 @@ _EXACT = [
     ('press first not an object', _set(["buttons", 0, "bindings", "press"], ["x", {"action": "macro"}]),
      [
          'buttons[0].bindings.press[0] is not an action, so it does nothing.',
+         'buttons[0].bindings.press[1] is the first action in the list, so the key takes its mode from it.',
+     ]),
+    ('press a toggle after two non-objects', _set(["buttons", 0, "bindings", "press"], [
+        5, "x", {"action": "macro", "macro": "a", "mode": "toggle", "toggle_key": "var.on"}]),
+     [
+         'buttons[0].bindings.press[0] is not an action, so it does nothing.',
+         'buttons[0].bindings.press[1] is not an action, so it does nothing.',
+         'buttons[0].bindings.press[2] is the first action in the list, so the key takes its mode from it.',
+     ]),
+    ('press settings read from the first object', _set(["buttons", 0, "bindings", "press"], [
+        "x", {"action": "macro", "macro": "a", "mode": "hold", "hold_repeat_ms": "fast"}]),
+     [
+         'buttons[0].bindings.press[0] is not an action, so it does nothing.',
+         'buttons[0].bindings.press[1] is the first action in the list, so the key takes its mode from it.',
+         'buttons[0].bindings.press[1]: mode "hold" is not one a key has (tap, toggle, hold_repeat, tap_hold), so the key acts as a tap.',
+         'buttons[0].bindings.press[1].hold_repeat_ms "fast" is not a number, so the key repeats every 200 ms.',
+     ]),
+    ('press a mode on a later action', _set(["buttons", 0, "bindings", "press"], [
+        {"action": "macro", "macro": "a"},
+        {"action": "macro", "macro": "b", "mode": "toggle", "toggle_key": "var.on"},
+        "x",
+        {"action": "macro", "macro": "c", "mode": "tap"}]),
+     [
+         'buttons[0].bindings.press[2] is not an action, so it does nothing.',
+         'buttons[0].bindings.press[1]: mode "toggle" does nothing, since only the first action\'s mode is used.',
+         'buttons[0].bindings.press[3]: mode "tap" does nothing, since only the first action\'s mode is used.',
+     ]),
+    ('press a mode on a later action after a non-object', _set(["buttons", 0, "bindings", "press"], [
+        "x", {"action": "macro", "macro": "a"}, {"action": "macro", "macro": "b", "mode": "tap_hold"}]),
+     [
+         'buttons[0].bindings.press[0] is not an action, so it does nothing.',
+         'buttons[0].bindings.press[1] is the first action in the list, so the key takes its mode from it.',
+         'buttons[0].bindings.press[2]: mode "tap_hold" does nothing, since only the first action\'s mode is used.',
      ]),
     ('navigate page none', _set(["buttons", 3, "bindings", "press", 0, "page"], None),
      []),
@@ -4387,6 +4433,7 @@ _EXACT = [
     ('second press action unknown', _append(["buttons", 0, "bindings", "press"], {"action": "x", "mode": "bogus"}),
      [
          'buttons[0].bindings.press[1]: action "x" is not one a deck runs (macro, device.command, state.set, navigate), so it does nothing.',
+         'buttons[0].bindings.press[1]: mode "bogus" does nothing, since only the first action\'s mode is used.',
      ]),
     ('feedback not an object', _set(["buttons", 0, "bindings", "feedback"], "var.on"),
      [

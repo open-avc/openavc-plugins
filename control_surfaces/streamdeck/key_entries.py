@@ -15,7 +15,8 @@ action types a deck runs: the plugin has one runner for each, and the config
 check reports any other type. ``write_door`` is what a state.set action, a dial
 adjust or a zone fader may write; the plugin writes through it and the config
 check reports a key it refuses. What a key's press runs, its toggle's
-``off_action`` and its tap-hold's ``hold_action`` included, and which macros
+``off_action`` and its tap-hold's ``hold_action`` included, which of its
+actions is the first (the one that carries the key's mode), and which macros
 light the key, is key_press.py's. The page walk (pages.py) and the config check
 read any object in an ``off_action`` or a ``hold_action``, an empty one
 included, on any action of the press.
@@ -40,23 +41,6 @@ def action_list(value):
     if isinstance(value, dict):
         return [value]
     return objects(value)
-
-
-def unwrap_binding(value):
-    """The first action of a key's press, release or hold binding: the one
-    that carries the key's mode and its settings. A single action object is
-    read as itself; a list whose first entry is not an object reads as None.
-
-    Not the same reading as the press's (``key_press.press_entry``, the
-    first object), which skips entries that are not objects: a press that
-    starts with one runs its first object as the key's mode, but that
-    action's toggle key is neither watched nor drawn as a toggle label.
-    """
-    if isinstance(value, list) and len(value) > 0:
-        return value[0] if isinstance(value[0], dict) else None
-    if isinstance(value, dict):
-        return value
-    return None
 
 
 def press_actions(bindings):

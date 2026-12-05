@@ -19,7 +19,8 @@ numbers, so the two can differ on a page such as 2.7.
 """
 
 from .dials import ZONE_ACTIONS
-from .key_entries import action_list, global_buttons, objects, press_actions, unwrap_binding
+from .key_entries import action_list, global_buttons, objects, press_actions
+from .key_press import press_entry
 
 NEXT_PAGE = "__next_page__"
 PREV_PAGE = "__prev_page__"
@@ -49,14 +50,11 @@ def page_step(page):
 
 
 def key_target_page(entry):
-    """The page a key's first press action navigates to, which the key
-    lights up while it shows. None for a key that does not navigate, a
-    next or previous key, and a press that starts with a non-object."""
-    bindings = entry.get("bindings", {})
-    if not isinstance(bindings, dict):
-        return None
-    press = unwrap_binding(bindings.get("press"))
-    if not isinstance(press, dict) or press.get("action") != "navigate":
+    """The page a key's first press action (key_press.press_entry)
+    navigates to, which the key lights up while it shows. None for a key
+    that does not navigate, and a next or previous key."""
+    press = press_entry(entry.get("bindings", {}))
+    if press.get("action") != "navigate":
         return None
     return page_number(press.get("page"))
 

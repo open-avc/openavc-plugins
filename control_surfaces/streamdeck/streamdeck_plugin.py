@@ -55,7 +55,6 @@ from .key_entries import (
     action_list,
     assignment_for,
     press_actions,
-    unwrap_binding,
     variable_name,
     write_door,
 )
@@ -310,7 +309,7 @@ class StreamDeckPlugin:
     PLUGIN_INFO = {
         "id": "streamdeck",
         "name": "Elgato Stream Deck",
-        "version": "1.44.1",
+        "version": "1.45.0",
         "author": "OpenAVC",
         "description": "Use Elgato Stream Deck hardware as a physical control surface.",
         "usage": (
@@ -2497,8 +2496,8 @@ class StreamDeckPlugin:
         is empty, the key is no toggle with a toggle key, or the device behind
         the toggle key is away (as on a touch panel, a toggle names no state
         it cannot see)."""
-        press = unwrap_binding(bindings.get("press"))
-        if not isinstance(press, dict) or press.get("mode") != "toggle":
+        press = press_entry(bindings)
+        if press.get("mode") != "toggle":
             return label
         toggle_key = press.get("toggle_key", "")
         if not toggle_key or await self._away(toggle_key):

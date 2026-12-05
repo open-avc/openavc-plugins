@@ -28,8 +28,8 @@ from .declared_decks import (
     _virtual_deck, endpoint_key, network_endpoint, virtual_model, virtual_serial,
 )
 from .dials import DIAL_ACTIONS, ZONE_ACTIONS
-from .key_entries import ACTION_KINDS, unwrap_binding, write_door
-from .key_press import KEY_MODES
+from .key_entries import ACTION_KINDS, write_door
+from .key_press import KEY_MODES, press_entry_at
 from .pages import NEXT_PAGE, PREV_PAGE, page_number
 from .press_timing import PRESS_TIMING_DEFAULTS, written_ms
 from .screens import IDLE_MODES
@@ -312,11 +312,33 @@ def _press_setting_problems(press, path):
     return problems
 
 
+def _later_mode_problems(value, at, path):
+    """A mode written on a press action after the first, which no reader
+    reads."""
+    return [
+        f"{path}[{i}]: mode {_shown(action['mode'])} does nothing, "
+        f"since only the first action's mode is used."
+        for i, action in enumerate(value[at + 1:], start=at + 1)
+        if isinstance(action, dict) and action.get("mode") is not None
+    ]
+
+
 def _press_problems(value, path):
+    """A key's press: its actions, then its first action (the one
+    key_press.press_entry_at finds, which carries the key's mode and its
+    settings), then a mode on any later action."""
     problems = _action_list_problems(value, path)
-    press = unwrap_binding(value)
-    if isinstance(press, dict):
-        problems += _press_setting_problems(press, f"{path}[0]")
+    at = press_entry_at(value)
+    if at is None:
+        return problems
+    if at > 0:
+        problems.append(
+            f"{path}[{at}] is the first action in the list, so the key takes its mode from it."
+        )
+    first = value[at] if isinstance(value, list) else value
+    problems += _press_setting_problems(first, f"{path}[{at}]")
+    if isinstance(value, list):
+        problems += _later_mode_problems(value, at, path)
     return problems
 
 

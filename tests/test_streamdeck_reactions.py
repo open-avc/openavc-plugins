@@ -169,7 +169,8 @@ def _rich_config():
             {"page": 0, "value_source": "var.noindex",
              "bindings": {"press": {"action": "macro", "macro": "m_noindex"}}},
             {"index": 3, "label_source": "var.lbl3", "bindings": "not a dict"},
-            # A non-dict first press entry: unwrap reads no toggle key.
+            # A non-dict first press entry: the first object is the one the
+            # press reads, so its toggle key is watched.
             {"index": 3, "page": 2,
              "bindings": {"press": ["x", {"toggle_key": "var.second_entry",
                                           "action": "macro", "macro": "m_p2"}]}},
@@ -236,7 +237,7 @@ async def test_setup_collects_each_watch_set_exactly():
     }
     expected = {
         "var.lbl0", "var.val0", "var.fb0", "var.tog0", "var.vis0",
-        "var.noindex", "var.lbl3", "var.gfb",
+        "var.noindex", "var.lbl3", "var.second_entry", "var.gfb",
         "var.ap", "var.zl", "var.zv", "var.zfb", "var.dial0",
         "var.il", "var.iv", "var.ifb", "var.legacy", "var.b1", "var.b2",
     }
@@ -339,7 +340,9 @@ def test_button_watches_key_reads_sources_feedback_toggle_and_visibility():
     assert [watches(btn, k) for k in "abcdef"] == [True, True, True, True, True, False]
     assert watches({"bindings": "x"}, "a") is False
     assert watches({"bindings": {"feedback": "c"}}, "c") is False
-    assert watches({"bindings": {"press": ["d", {"toggle_key": "d"}]}}, "d") is False
+    # The first object of the press is the one the press reads.
+    assert watches({"bindings": {"press": ["d", {"toggle_key": "d"}]}}, "d") is True
+    assert watches({"bindings": {"press": [5, {"toggle_key": "d"}]}}, "d") is True
     assert watches({"bindings": {"press": {"toggle_key": "d"}}}, "d") is True
     # An absent field is never a watched key: only non-empty keys are
     # subscribed, so a state change never asks about None.
@@ -1118,13 +1121,16 @@ async def test_toggle_labels_need_the_mode_the_key_and_the_matching_label():
         state.set("var.p", value, source="test")
         await plugin._render_button(session, 0)
         assert _drawn(calls)[0]["label"] == expected, (press, value)
-    # A non-dict first entry hides the toggle from the render.
-    config = {"buttons": [{"index": 0, "label": "Base", "bindings": {"press": [
-        "x", {"mode": "toggle", "toggle_key": "var.p", "on_label": "On"}]}}]}
-    plugin, state, session, calls = _render_rig(config)
-    state.set("var.p", True, source="test")
-    await plugin._render_button(session, 0)
-    assert _drawn(calls)[0]["label"] == "Base"
+    # A non-dict first entry: the first object is the toggle the press
+    # runs, so its labels follow its key.
+    for value, expected in ((True, "On"), (False, "Off")):
+        config = {"buttons": [{"index": 0, "label": "Base", "bindings": {"press": [
+            "x", {"mode": "toggle", "toggle_key": "var.p", "toggle_value": True,
+                  "on_label": "On", "off_label": "Off"}]}}]}
+        plugin, state, session, calls = _render_rig(config)
+        state.set("var.p", value, source="test")
+        await plugin._render_button(session, 0)
+        assert _drawn(calls)[0]["label"] == expected, value
 
 
 @pytest.mark.asyncio
