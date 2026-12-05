@@ -11,18 +11,17 @@ under each dial that shows and runs what that dial does (``dial_zone``).
 
 Two rules worth knowing before changing this:
 
-- What makes a push wait for its release is not quite what routes a turn made
-  while the dial is held. Any ``pressed_adjust`` object defers the push
-  (``push_deferred``), but only one naming a key routes the held turn
-  (``held_turn_routed``): a dial with ``pressed_adjust: {}`` waits for the
-  release and still turns as it does unheld.
 - A dial's ``adjust`` and ``pressed_adjust``, and a zone's ``drag_adjust``,
-  change a value only when they name the key they write (``live_adjust``).
-  A turn steps the value from what it reads now (``turned_value``); a touch
+  change a value only when they name the key they write (``live_adjust``),
+  and one that names none is read as no adjust at all: it neither makes the
+  push wait for its release (``push_deferred``), nor routes a turn made while
+  the dial is held (``held_turn_routed``), nor earns the dial a zone on the
+  strip (``shows_on_strip``). The config check asks ``live_adjust`` too, and
+  says so for each one.
+- A turn steps the value from what it reads now (``turned_value``); a touch
   on a fader zone (``zone_fader``) sets it from where the touch lands
   (``fader_value``), and only an adjust with a ``min`` below its ``max`` can
-  do that. Either writes a whole
-  number as an int.
+  do that. Either writes a whole number as an int.
 """
 
 from .conditions import coerce_numeric
@@ -39,12 +38,14 @@ DIAL_ACTIONS = (
 #: The touches a touch strip zone runs actions on.
 ZONE_ACTIONS = ("touch", "long_touch")
 
-# The fields that make a dial worth a zone under it on the strip.
+# The fields that make a dial worth a zone under it on the strip, and the
+# adjusts that do when they name a key (live_adjust).
 _SHOWN_FIELDS = (
-    "label", "icon", "adjust", "press", "long_press",
+    "label", "icon", "press", "long_press",
     "cw", "ccw", "touch", "long_touch",
-    "pressed_adjust", "pressed_cw", "pressed_ccw",
+    "pressed_cw", "pressed_ccw",
 )
+_SHOWN_ADJUSTS = ("adjust", "pressed_adjust")
 
 
 def dial_entry(cfg, index):
@@ -63,16 +64,12 @@ def _has_pressed_actions(entry):
 
 def push_deferred(entry):
     """True when a dial's push waits for the release, so a click can be told
-    from a hold or a push-and-turn: it has a ``long_press``, a
-    ``pressed_adjust`` object or pressed turn actions. A ``press``-only dial
-    fires on the push."""
+    from a hold or a push-and-turn: it has a ``long_press``, or it routes a
+    turn made while held (``held_turn_routed``). A ``press``-only dial fires
+    on the push."""
     if not entry:
         return False
-    return bool(
-        action_list(entry.get("long_press"))
-        or isinstance(entry.get("pressed_adjust"), dict)
-        or _has_pressed_actions(entry)
-    )
+    return bool(action_list(entry.get("long_press")) or held_turn_routed(entry))
 
 
 def held_turn_routed(entry):
@@ -179,7 +176,9 @@ def fader_value(drag, zone, x):
 
 def shows_on_strip(entry):
     """True when a dial sets anything a zone under it would show or run."""
-    return any(entry.get(field) for field in _SHOWN_FIELDS)
+    return any(entry.get(field) for field in _SHOWN_FIELDS) or any(
+        live_adjust(entry.get(field)) for field in _SHOWN_ADJUSTS
+    )
 
 
 def _own_or(entry, own, fallback):

@@ -5,8 +5,9 @@ is wrong with it and what the deck does instead.
 
 Each rule mirrors the reader that uses the part, so the check never refuses
 a shape the deck uses; the virtual and network deck lists are read through
-the same helpers the watchdog uses (declared_decks.py). Nothing the Stream
-Deck view can save is refused either, since it re-sends the whole config on
+the same helpers the watchdog uses (declared_decks.py), and an adjust
+through the one the dials and the strip use (dials.live_adjust). Nothing the
+Stream Deck view can save is refused either, since it re-sends the whole config on
 every edit: an unfinished entry (a rule with no state key yet, an action
 with no type yet), and a value typed into one of its number boxes (a zone
 position or width, a network port, a press timing), are left to the deck to
@@ -27,7 +28,7 @@ from .conditions import KNOWN_OPERATORS, coerce_numeric
 from .declared_decks import (
     _virtual_deck, endpoint_key, network_endpoint, virtual_model, virtual_serial,
 )
-from .dials import DIAL_ACTIONS, ZONE_ACTIONS
+from .dials import DIAL_ACTIONS, ZONE_ACTIONS, live_adjust
 from .key_entries import ACTION_KINDS, write_door
 from .key_press import KEY_MODES, press_entry_at
 from .pages import NEXT_PAGE, PREV_PAGE, page_number
@@ -387,8 +388,20 @@ def _button_problems(btn, path, paged):
 # ──── Dials, the touch strip and the info screen ────
 
 
-def _adjust_problems(adjust, path):
-    """A dial's or zone's adjust: the state key it changes and its bounds."""
+# What an adjust that names no state key leaves undone: the deck reads it as
+# no adjust at all (dials.live_adjust).
+_NO_KEY_CONSEQUENCE = {
+    "adjust": "turning does not change anything",
+    "pressed_adjust": "it is ignored",
+    "drag_adjust": "swiping the zone does not change anything",
+}
+
+
+def _adjust_problems(entry, path, field):
+    """A dial's or zone's adjust ``field``: the state key it changes and its
+    bounds."""
+    adjust = entry.get(field)
+    path = f"{path}.{field}"
     if adjust is None:
         return []
     if not isinstance(adjust, dict):
@@ -397,6 +410,8 @@ def _adjust_problems(adjust, path):
     key = adjust.get("key")
     if _is_set_but_not(key, str):
         problems.append(f"{path}.key is not a state key, so turning does not change anything.")
+    elif live_adjust(adjust) is None:
+        problems.append(f"{path} names no state key, so {_NO_KEY_CONSEQUENCE[field]}.")
     problems += _write_problems(key, path, "the deck does not change it")
     return problems + _number_problems(adjust, path, ("step", "min", "max"), "it is ignored")
 
@@ -408,7 +423,7 @@ def _dial_problems(dial, path):
     for field in DIAL_ACTIONS:
         problems += _action_list_problems(dial.get(field), f"{path}.{field}")
     for field in ("adjust", "pressed_adjust"):
-        problems += _adjust_problems(dial.get(field), f"{path}.{field}")
+        problems += _adjust_problems(dial, path, field)
     return problems + _timing_problem(dial, path, "hold_threshold_ms", "the dial")
 
 
@@ -427,7 +442,7 @@ def _zone_problems(zone, path):
     problems = _zone_position_problems(zone, path)
     for field in ZONE_ACTIONS:
         problems += _action_list_problems(zone.get(field), f"{path}.{field}")
-    problems += _adjust_problems(zone.get("drag_adjust"), f"{path}.drag_adjust")
+    problems += _adjust_problems(zone, path, "drag_adjust")
     problems += _source_problems(zone, path, "the deck stops updating the strip")
     if _is_set_but_not(zone.get("feedback"), dict):
         problems.append(f"{path}.feedback is not an object, so the zone never changes look.")

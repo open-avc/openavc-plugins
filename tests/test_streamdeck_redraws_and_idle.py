@@ -335,6 +335,11 @@ def _strip_idle(config, serial="SN1"):
     ({"dials": [{"index": 0, "label": ""}]}, "clock"),
     ({"dials": [{"index": 0, "label": "Vol"}]}, None),
     ({"dials": [{"index": 0, "pressed_ccw": [{"action": "macro"}]}]}, None),
+    ({"dials": [{"index": 0, "adjust": {"key": "var.v"}}]}, None),
+    ({"dials": [{"index": 0, "pressed_adjust": {"key": "var.v"}}]}, None),
+    # An adjust that names no key changes nothing, so it is no reason for a zone.
+    ({"dials": [{"index": 0, "adjust": {"step": 1}}]}, "clock"),
+    ({"dials": [{"index": 0, "pressed_adjust": {"key": "", "step": 1}}]}, "clock"),
     ({"dials": "not a list"}, "clock"),
     ({"dials": [{"index": 0, "icon": "mic"}], "touchscreen": {"idle": "blank"}}, None),
 ])

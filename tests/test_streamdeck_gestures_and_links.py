@@ -207,22 +207,22 @@ async def test_a_turn_with_no_dial_entry_still_announces_itself():
 
 
 @pytest.mark.asyncio
-async def test_a_keyless_pressed_adjust_defers_the_push_but_a_turn_while_held_acts_normally():
-    # Any dict defers the click; only one naming a key routes the turn.
+@pytest.mark.parametrize("pressed_adjust", [{}, {"step": 1}, {"key": ""}, {"key": None}])
+async def test_a_keyless_pressed_adjust_is_no_adjust_so_the_push_fires_at_once(pressed_adjust):
+    # A pressed_adjust that names no key changes nothing, so the dial reads
+    # as one with none: the push clicks at once and a turn while held is an
+    # ordinary turn.
     plugin, state, macros, session, _ = _dial_rig(
-        {"press": _m("click"), "pressed_adjust": {},
+        {"press": _m("click"), "pressed_adjust": pressed_adjust,
          "adjust": {"key": "var.v", "step": 2}, "cw": _m("cw")},
         {"var.v": 10},
     )
     await plugin._on_dial_event(session, None, 0, PUSH, True)
-    assert macros.executed == []
+    assert macros.executed == ["click"]
     await plugin._on_dial_event(session, None, 0, TURN, 1)
-    assert state.get("var.v") == 12 and macros.executed == ["cw"]
+    assert state.get("var.v") == 12 and macros.executed == ["click", "cw"]
     await plugin._on_dial_event(session, None, 0, PUSH, False)
-    assert macros.executed == ["cw"]  # the turn made it a grip
-    await plugin._on_dial_event(session, None, 0, PUSH, True)
-    await plugin._on_dial_event(session, None, 0, PUSH, False)
-    assert macros.executed == ["cw", "click"]
+    assert macros.executed == ["click", "cw"]
 
 
 @pytest.mark.asyncio

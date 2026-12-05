@@ -51,6 +51,7 @@ from control_surfaces.streamdeck.conditions import (  # noqa: E402
 )
 from control_surfaces.streamdeck.virtual_deck import VIRTUAL_MODELS  # noqa: E402
 from control_surfaces.streamdeck.declared_decks import virtual_deck_entries  # noqa: E402
+from control_surfaces.streamdeck.dials import live_adjust  # noqa: E402
 from control_surfaces.streamdeck.looks import hex_to_rgb, lighten_hex  # noqa: E402
 from control_surfaces.streamdeck.key_entries import press_actions  # noqa: E402
 from control_surfaces.streamdeck.key_press import press_entry, press_entry_at  # noqa: E402
@@ -4120,6 +4121,24 @@ def test_a_stored_press_that_starts_with_a_non_action_keeps_saving_through_the_v
     for edit, press in edits.items():
         assert not check(press) - stored, edit
 
+
+# Adjusts the dial and the strip read as changing nothing, and ones they use.
+_ADJUSTS = [{}, {"step": 5}, {"key": ""}, {"key": None}, {"key": False, "min": 0},
+            {"key": "var.v"}, {"key": "var.v", "step": "2"}]
+
+
+@pytest.mark.parametrize("adjust", _ADJUSTS, ids=[repr(a) for a in _ADJUSTS])
+def test_the_config_check_speaks_for_every_adjust_the_deck_reads_as_none(adjust):
+    config = {
+        "dials": [{"index": 0, "adjust": adjust, "pressed_adjust": adjust}],
+        "touchscreen": {"zones": [{"drag_adjust": adjust}]},
+    }
+    # One sentence each for the adjust, the pressed_adjust and the drag_adjust.
+    problems = StreamDeckPlugin.validate_config(config)
+    assert len(problems) == (3 if live_adjust(adjust) is None else 0), problems
+
+
+
 def _set(path, value):
     def apply(config):
         target = config
@@ -4591,6 +4610,26 @@ _EXACT = [
      [
          'dials[0].adjust.key is not a state key, so turning does not change anything.',
      ]),
+    ('dial adjust with no key', _set(["dials", 0, "adjust"], {"step": 5}),
+     [
+         'dials[0].adjust names no state key, so turning does not change anything.',
+     ]),
+    ('dial adjust key blank', _set(["dials", 0, "adjust", "key"], ""),
+     [
+         'dials[0].adjust names no state key, so turning does not change anything.',
+     ]),
+    ('dial adjust key a list, said once', _set(["dials", 0, "adjust", "key"], []),
+     [
+         'dials[0].adjust.key is not a state key, so turning does not change anything.',
+     ]),
+    ('dial pressed_adjust with no key', _set(["dials", 0, "pressed_adjust"], {}),
+     [
+         'dials[0].pressed_adjust names no state key, so it is ignored.',
+     ]),
+    ('dial pressed_adjust key null', _set(["dials", 0, "pressed_adjust"], {"key": None, "step": 1}),
+     [
+         'dials[0].pressed_adjust names no state key, so it is ignored.',
+     ]),
     ('dial adjust min and max words', _set(["dials", 0, "adjust"], {"key": "var.v", "min": "lo", "max": "hi", "step": "2"}),
      [
          'dials[0].adjust.min "lo" is not a number, so it is ignored.',
@@ -4649,6 +4688,10 @@ _EXACT = [
     ('zone drag_adjust not an object', _set(["touchscreen", "zones", 0, "drag_adjust"], 1),
      [
          'touchscreen.zones[0].drag_adjust is not an object, so turning does not change anything.',
+     ]),
+    ('zone drag_adjust with no key', _set(["touchscreen", "zones", 0, "drag_adjust"], {"step": 1, "fader": True}),
+     [
+         'touchscreen.zones[0].drag_adjust names no state key, so swiping the zone does not change anything.',
      ]),
     ('zone value_source not text', _set(["touchscreen", "zones", 0, "value_source"], 1),
      [
