@@ -1059,14 +1059,14 @@ async def test_a_toggle_runs_its_off_action_only_as_an_object_while_on(
     press = {"action": "macro", "macro": "on", "mode": "toggle"}
     if off_action is not None:
         press["off_action"] = off_action
-    await plugin._press_toggle(session, 2, True, [press])
+    await plugin._press_toggle(session, 2, True, {"press": [press]})
     assert ran == [(_OFF if runs_off else press, "key 2")]
 
 
 @pytest.mark.asyncio
 async def test_a_toggle_release_runs_nothing(monkeypatch):
     plugin, session, ran = _press_rig(monkeypatch, True)
-    await plugin._press_toggle(session, 2, False, [{"off_action": _OFF}])
+    await plugin._press_toggle(session, 2, False, {"press": [{"off_action": _OFF}]})
     assert ran == []
 
 
@@ -1090,6 +1090,6 @@ async def test_a_tap_hold_runs_its_hold_action_only_as_an_object_held_long(
         press["hold_action"] = hold_action
     loop = asyncio.get_event_loop()
     session.press_times[3] = loop.time() - held_for
-    await plugin._press_tap_hold(session, 3, False, [press])
+    await plugin._press_tap_hold(session, 3, False, {"press": [press]})
     assert ran == [(_HOLD if runs_hold else press, "key 3")]
     assert 3 not in session.press_times

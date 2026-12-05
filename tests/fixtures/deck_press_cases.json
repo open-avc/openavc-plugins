@@ -1,0 +1,175 @@
+{
+  "about": "Deck keys' press bindings, each action a macro whose id marks it. tests/test_streamdeck_presses_as_the_panel.py presses each key every way a person can and holds what the deck runs, and which macros light the key while they run, to what OpenAVC runs for the same button on a touch panel, read the way the deck reads a key where the two differ. A toggle watches var.on and reads as on while it is \"on\".",
+  "cases": [
+    {
+      "name": "a tap runs every action",
+      "press": [
+        {"action": "macro", "macro": "tap_0"},
+        {"action": "macro", "macro": "tap_1"}
+      ]
+    },
+    {
+      "name": "a tap never runs an Off or Long Press action left on it",
+      "press": [
+        {"action": "macro", "macro": "tl_0",
+         "off_action": {"action": "macro", "macro": "tl_off"},
+         "hold_action": {"action": "macro", "macro": "tl_hold"}}
+      ]
+    },
+    {
+      "name": "a hold-repeat runs every action at each repeat",
+      "press": [
+        {"action": "macro", "macro": "hr_0", "mode": "hold_repeat", "hold_repeat_ms": 300,
+         "off_action": {"action": "macro", "macro": "hr_off"},
+         "hold_action": {"action": "macro", "macro": "hr_hold"}},
+        {"action": "macro", "macro": "hr_1"}
+      ]
+    },
+    {
+      "name": "a toggle runs every action, and its Off action while on",
+      "press": [
+        {"action": "macro", "macro": "tg_0", "mode": "toggle", "toggle_key": "var.on", "toggle_value": "on",
+         "off_action": {"action": "macro", "macro": "tg_off"},
+         "hold_action": {"action": "macro", "macro": "tg_hold_never_sent"}},
+        {"action": "macro", "macro": "tg_1",
+         "off_action": {"action": "macro", "macro": "tg_off_behind_the_first"}}
+      ]
+    },
+    {
+      "name": "a toggle's Off action is the first one written",
+      "press": [
+        {"action": "macro", "macro": "fh_0", "mode": "toggle", "toggle_key": "var.on", "toggle_value": "on"},
+        {"action": "macro", "macro": "fh_1",
+         "off_action": {"action": "macro", "macro": "fh_off_on_the_second"}}
+      ]
+    },
+    {
+      "name": "a toggle whose first Off action is written as nothing",
+      "press": [
+        {"action": "macro", "macro": "fn_0", "mode": "toggle", "toggle_key": "var.on", "toggle_value": "on",
+         "off_action": null},
+        {"action": "macro", "macro": "fn_1",
+         "off_action": {"action": "macro", "macro": "fn_off_behind_the_first"}}
+      ]
+    },
+    {
+      "name": "a toggle whose first Off action is written empty",
+      "press": [
+        {"action": "macro", "macro": "fe_0", "mode": "toggle", "toggle_key": "var.on", "toggle_value": "on",
+         "off_action": {}},
+        {"action": "macro", "macro": "fe_1",
+         "off_action": {"action": "macro", "macro": "fe_off_behind_the_first"}}
+      ]
+    },
+    {
+      "name": "a toggle whose Off action is no action",
+      "press": [
+        {"action": "macro", "macro": "fx_0", "mode": "toggle", "toggle_key": "var.on", "toggle_value": "on",
+         "off_action": "fx_words"}
+      ]
+    },
+    {
+      "name": "a toggle with no Off action",
+      "press": [
+        {"action": "macro", "macro": "tn_0", "mode": "toggle", "toggle_key": "var.on", "toggle_value": "on"},
+        {"action": "macro", "macro": "tn_1"}
+      ]
+    },
+    {
+      "name": "a toggle with no key to watch is a tap",
+      "press": [
+        {"action": "macro", "macro": "tk_0", "mode": "toggle",
+         "off_action": {"action": "macro", "macro": "tk_off"}},
+        {"action": "macro", "macro": "tk_1"}
+      ]
+    },
+    {
+      "name": "a toggle with no value that means on is never on",
+      "press": [
+        {"action": "macro", "macro": "tv_0", "mode": "toggle", "toggle_key": "var.on",
+         "off_action": {"action": "macro", "macro": "tv_off"}},
+        {"action": "macro", "macro": "tv_1"}
+      ]
+    },
+    {
+      "name": "a toggle whose first entry holds only its settings",
+      "press": [
+        {"mode": "toggle", "toggle_key": "var.on", "toggle_value": "on",
+         "off_action": {"action": "macro", "macro": "ts_off"}},
+        {"action": "macro", "macro": "ts_tap"}
+      ]
+    },
+    {
+      "name": "a toggle written as one action",
+      "press": {"action": "macro", "macro": "ta_0", "mode": "toggle", "toggle_key": "var.on", "toggle_value": "on",
+                "off_action": {"action": "macro", "macro": "ta_off"}}
+    },
+    {
+      "name": "a tap-and-hold runs every action, and its Long Press action held",
+      "press": [
+        {"action": "macro", "macro": "th_0", "mode": "tap_hold", "hold_threshold_ms": 400,
+         "hold_action": {"action": "macro", "macro": "th_hold"},
+         "off_action": {"action": "macro", "macro": "th_off_never_sent"}},
+        {"action": "macro", "macro": "th_1",
+         "hold_action": {"action": "macro", "macro": "th_hold_behind_the_first"}}
+      ]
+    },
+    {
+      "name": "a tap-and-hold's Long Press action is the first one written",
+      "press": [
+        {"action": "macro", "macro": "hf_0", "mode": "tap_hold"},
+        {"action": "macro", "macro": "hf_1",
+         "hold_action": {"action": "macro", "macro": "hf_hold_on_the_second"}}
+      ]
+    },
+    {
+      "name": "a tap-and-hold with no Long Press action",
+      "press": [
+        {"action": "macro", "macro": "hn_0", "mode": "tap_hold"}
+      ]
+    },
+    {
+      "name": "a tap-and-hold whose first entry holds only its settings",
+      "press": [
+        {"mode": "tap_hold", "hold_action": {"action": "macro", "macro": "hs_hold"}},
+        {"action": "macro", "macro": "hs_tap"}
+      ]
+    },
+    {
+      "name": "a mode no key has is a tap",
+      "press": [
+        {"action": "macro", "macro": "un_0", "mode": "bogus",
+         "off_action": {"action": "macro", "macro": "un_off"}},
+        {"action": "macro", "macro": "un_1"}
+      ]
+    },
+    {
+      "name": "a mode that is not a word is a tap",
+      "press": [
+        {"action": "macro", "macro": "mw_0", "mode": ["toggle"], "toggle_key": "var.on", "toggle_value": "on"}
+      ]
+    },
+    {
+      "name": "a press list that starts with no action takes its mode from its first action",
+      "press": [
+        "words",
+        {"action": "macro", "macro": "fo_0", "mode": "toggle", "toggle_key": "var.on", "toggle_value": "on",
+         "off_action": {"action": "macro", "macro": "fo_off"}}
+      ]
+    },
+    {
+      "name": "a press list that starts empty is a tap",
+      "press": [
+        {},
+        {"action": "macro", "macro": "em_1"}
+      ]
+    },
+    {
+      "name": "a macro named by a number names none",
+      "press": [
+        {"action": "macro", "macro": 5},
+        {"action": "macro", "macro": "nm_1"}
+      ]
+    }
+  ]
+}

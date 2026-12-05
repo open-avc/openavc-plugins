@@ -50,10 +50,10 @@
     },
     "streamdeck": {
       "files": {
-        "control_surfaces/streamdeck/README.md": "3ee00c89ec4ffc087f5601c22bc1b563cd3203a20c99bd9afde6a33ffb00a636",
+        "control_surfaces/streamdeck/README.md": "ee9cd5b28f02b96b702b389a9593b37a8d801498ee4538aa16fa98107ee311e4",
         "control_surfaces/streamdeck/brightness.py": "6a248b28e1ce5b7df751cadab717941fd98d5bb51f73dec2ba9d235323c0173f",
         "control_surfaces/streamdeck/conditions.py": "b43b4d8812c62e666ea1a356a461c5c2b3a0b21a22e70f1d787afebea144b306",
-        "control_surfaces/streamdeck/config_check.py": "a88ec80d33708a8bcb37a1e9c587709ebfbc1384d7ff1a68fb7688fd17ef3eea",
+        "control_surfaces/streamdeck/config_check.py": "95c980c93878906aef39c8edad75999952b752489a4ed2aa656f2e1fbf30688c",
         "control_surfaces/streamdeck/context_actions.py": "7d7cd1dbe5a5c027648edc33fded3df38edabbbe69520836f945fc458191b179",
         "control_surfaces/streamdeck/decimals.py": "1b9b66dd74f44706a778ff89b98b2a6bd8802108687f92a00d5be54032356ffc",
         "control_surfaces/streamdeck/deck_answers.py": "3a23c6e98a7ca02c92a1076f00de2df329669e11d1b7765e60ad639920730b4c",
@@ -65,19 +65,20 @@
         "control_surfaces/streamdeck/fonts/LICENSE": "25f744fa9dd47ff9d3a6fb7fc43f1077dbdc981a043339275bc3cf804d383104",
         "control_surfaces/streamdeck/fonts/lucide-info.json": "951a23c65a08f084d8e0153fb2a9febc48f65cfeecddebdccb43fe20f773935d",
         "control_surfaces/streamdeck/fonts/lucide.ttf": "0ff17e4ce16364d2dae72689336262960e7d5067cfcdb07ca283465a2a34af48",
-        "control_surfaces/streamdeck/key_entries.py": "73a0cdea0925fd783a02cddbbb262abb81e6c08cd0f1f46fa7a3621200c8d710",
+        "control_surfaces/streamdeck/key_entries.py": "0bb6f566e5d2ad202d049d4b2f0f34ef157a1a4e52c7066234368f7867efee31",
+        "control_surfaces/streamdeck/key_press.py": "7c856248188113c45b8e3906f216548b502b4963536e5d132efe8a52f669ed19",
         "control_surfaces/streamdeck/layouts.py": "4dd1a09f9d04e51bfa0ce66892b03676301be8d18ea407e51f06e4773c70d6dc",
         "control_surfaces/streamdeck/looks.py": "af33af3b32d4f7d8cbb86926e4a95ddc307c69b288213540b3891a393e6d546e",
         "control_surfaces/streamdeck/macro_marks.py": "2bcdf33a8626defea4a088036b1fd2b445f7c4735bde6adeb8fddc421c5f001e",
         "control_surfaces/streamdeck/net_deck.py": "bc8b366f9a2edf9ac7659af96c7085fa38610c796378fe00e6ea8c5774698a38",
         "control_surfaces/streamdeck/pages.py": "8af0d49a3cc6928f38648bfeb9c82ef7e4a166355a19051bf1619e4e74525bdb",
-        "control_surfaces/streamdeck/plugin.json": "1c9785672ebab09c1c74246bbedc89a5f33beb81b3d22d780d84841d6e6df4a0",
+        "control_surfaces/streamdeck/plugin.json": "b6e1e3966fb44fe208e86ce997ee68fb6318a2235a5ea39184d17862a859da70",
         "control_surfaces/streamdeck/press_timing.py": "6afef1fc6fa36f9cc51fe5277ae82edf99fbed3072fb49b32583438e425438c3",
         "control_surfaces/streamdeck/reading_offline.py": "2c5d2d1b6fa1247b677712bf90ed41dbd8b0b8607bcfca39094894ec14d290ab",
         "control_surfaces/streamdeck/screens.py": "1115573dd87962a406c3fe26bc0a10e935938eda075cfc2d91cee1139ccfff88",
-        "control_surfaces/streamdeck/streamdeck_plugin.py": "1260aee16b1a2e89c709685185b4fa978267f15f11afaf95c42d2d5e5f69b3d5",
+        "control_surfaces/streamdeck/streamdeck_plugin.py": "8068263e8efb7e8661221d20aede30fb2832d277747a675667c53dbf59a9a819",
         "control_surfaces/streamdeck/virtual_deck.py": "61e9cd9663a73eb1c7068ea0d7d8ce67718f0fa696f24617358db6bbb4a39aef",
-        "control_surfaces/streamdeck/watch_keys.py": "a27b08cd8947dae217514ec6f04986fc58e0e9fd8ffbc01eaa683d78a283af8d"
+        "control_surfaces/streamdeck/watch_keys.py": "1b2ccb2d7a2fa9891d7069dc7c1ff2e1d27a0a9b0e05c042dc9270a26c63dc6f"
       }
     },
     "video_panel": {

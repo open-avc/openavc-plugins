@@ -1,0 +1,112 @@
+"""What a press of a deck key sends, and what each thing it sends runs, as on
+a touch panel.
+
+The Programmer edits a deck key with the touch panel's own button editor, so
+a key's press runs by the panel's rules. On a panel two parts of OpenAVC
+decide a press: the panel decides what it sends (its ``press.js``) and the
+server runs what arrives (its ``core/ui_events.py``, ``action_slots``). A
+deck does both itself, so this module is its copy of both, for a key's
+``press`` binding (a list of actions, or one action written alone):
+
+- **The mode** (``key_mode``) is the first action's (``press_entry``), as
+  the deck reads a press everywhere: a tap when none is written, a tap for a
+  toggle with no key to watch, and a tap for a mode no key has
+  (``KEY_MODES``), which the config check says.
+- **What a press sends** (``sends``): its press (``PRESS``) in every mode,
+  at the press, again at each repeat of a hold-repeat, and at the release of
+  a short tap-and-hold; a toggle's Off (``TOGGLE_OFF``) only from a toggle
+  with a value that means on, while it reads as on; a long press (``HOLD``)
+  only from a tap-and-hold held past its threshold.
+- **What each runs** (``runs``): the press runs every action in the list, in
+  order, whatever the mode. The Off runs the ``off_action``, and a long
+  press the ``hold_action``, of the first action that has one; one written
+  as nothing, empty or as no action runs the press instead (a touch panel
+  runs nothing there). An entry with no action of its own (a first entry
+  that holds only the press's settings) runs nothing.
+- **The macros a press runs** (``macros_run``): those its press, its Off
+  and its Long Press run, each only when the key's mode sends it, each named
+  as text; a key is marked while one runs (watch_keys.macro_keys), as a
+  panel marks a button busy.
+
+The plugin's tests hold all of it to OpenAVC's own rules over a case file
+(``tests/test_streamdeck_presses_as_the_panel.py``), the deck's own readings
+named there.
+"""
+
+from .key_entries import action_list
+
+#: The modes a key's press has, as a touch panel knows them; the deck reads
+#: any other as a tap. The config check names them in this order.
+KEY_MODES = ("tap", "toggle", "hold_repeat", "tap_hold")
+
+#: What a press of a key sends: the press itself, a toggle's Off while it is
+#: on, and a long press.
+PRESS = "press"
+TOGGLE_OFF = "toggle_off"
+HOLD = "hold"
+
+#: The action a press holds for each of the other two, by the field it is
+#: written in, and the one mode that sends it.
+_HELD = {TOGGLE_OFF: ("off_action", "toggle"), HOLD: ("hold_action", "tap_hold")}
+
+
+def _actions(bindings):
+    """A key's press binding as a list of action objects."""
+    return action_list(bindings.get("press")) if isinstance(bindings, dict) else []
+
+
+def press_entry(bindings):
+    """The press action that carries a key's mode and its settings: the first
+    action object of its press binding, an empty object when it has none."""
+    actions = _actions(bindings)
+    return actions[0] if actions else {}
+
+
+def key_mode(bindings):
+    """A key's press mode, one of ``KEY_MODES``: the first action's, and a
+    tap when none is written, for a toggle with no key to watch, and for a
+    mode no key has."""
+    entry = press_entry(bindings)
+    mode = entry.get("mode") or "tap"
+    if mode not in KEY_MODES:
+        return "tap"
+    if mode == "toggle" and not entry.get("toggle_key"):
+        return "tap"
+    return mode
+
+
+def sends(bindings, interaction):
+    """Whether a press of a key ever sends ``interaction`` (``PRESS``,
+    ``TOGGLE_OFF`` or ``HOLD``)."""
+    if interaction == PRESS:
+        return True
+    mode = key_mode(bindings)
+    if mode != _HELD[interaction][1]:
+        return False
+    return mode != "toggle" or press_entry(bindings).get("toggle_value") is not None
+
+
+def runs(bindings, interaction):
+    """The actions ``interaction`` runs on a key, in order: every action of
+    the press list for ``PRESS``; for ``TOGGLE_OFF`` or ``HOLD``, what the
+    first action with an ``off_action`` or a ``hold_action`` holds there,
+    when that is an action object with something in it, else the press."""
+    actions = _actions(bindings)
+    if interaction == PRESS:
+        return actions
+    field = _HELD[interaction][0]
+    held = next((action[field] for action in actions if field in action), None)
+    return [held] if isinstance(held, dict) and held else actions
+
+
+def macros_run(bindings):
+    """The macros a press of a key runs, in order: what its press, its Off
+    and its Long Press run, each only when the key's mode sends it, each a
+    macro action naming its macro as text (a number names none)."""
+    return [
+        action["macro"]
+        for interaction in (PRESS, TOGGLE_OFF, HOLD)
+        if sends(bindings, interaction)
+        for action in runs(bindings, interaction)
+        if action.get("action") == "macro" and isinstance(action.get("macro"), str) and action["macro"]
+    ]

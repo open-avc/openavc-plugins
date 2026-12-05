@@ -26,12 +26,12 @@ from .brightness import DEFAULT_LEVEL
 from .conditions import KNOWN_OPERATORS, coerce_numeric
 from .declared_decks import endpoint_key, network_endpoint, virtual_serial
 from .key_entries import ACTION_KINDS, unwrap_binding, write_door
+from .key_press import KEY_MODES
 from .pages import NEXT_PAGE, PREV_PAGE, page_number
 from .press_timing import PRESS_TIMING_DEFAULTS, written_ms
 from .screens import IDLE_MODES
 from .virtual_deck import VIRTUAL_MODELS
 
-_KNOWN_MODES = ("tap", "toggle", "hold_repeat", "tap_hold")
 _LAYOUT_LISTS = ("buttons", "global_buttons", "auto_page", "dials", "auto_brightness")
 _DIAL_ACTIONS = (
     "press", "long_press", "cw", "ccw", "pressed_cw", "pressed_ccw",
@@ -260,11 +260,11 @@ def _condition_problems(cond, path, consequence):
 
 
 def _mode_problems(mode, path):
-    if mode is None or mode in _KNOWN_MODES:
+    if mode is None or mode in KEY_MODES:
         return []
     return [
         f"{path}: mode {_shown(mode)} is not one a key has "
-        f"({', '.join(_KNOWN_MODES)}), so the key acts as a tap."
+        f"({', '.join(KEY_MODES)}), so the key acts as a tap."
     ]
 
 

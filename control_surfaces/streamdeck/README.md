@@ -87,11 +87,13 @@ There is no page-count setting: pages exist by being used. Placing a button, pag
 | Mode | Behavior | Use Case |
 |------|----------|----------|
 | Tap | Fires action on press (default) | Most buttons |
-| Toggle | Fires On or Off action based on current state | Power on/off, mute/unmute |
-| Hold Repeat | Fires action repeatedly while held (every 200 ms unless you set the interval) | Volume ramp, camera pan/tilt |
-| Tap / Hold | Short press = tap action, long press = long press action (held 500 ms unless you set the threshold) | Quick vs advanced |
+| Toggle | Fires its actions, or its Off Action while on | Power on/off, mute/unmute |
+| Hold Repeat | Fires its actions repeatedly while held (every 200 ms unless you set the interval) | Volume ramp, camera pan/tilt |
+| Tap / Hold | Short press = its actions, long press = its Long Press Action (held 500 ms unless you set the threshold) | Quick vs advanced |
 
 These defaults are the touch panel's, so a key held on a deck behaves as the same key on a panel. A dial's long-press threshold has the same default. A value set to 0, or one that is not a number, uses the default.
+
+A key runs every action in its list, in order, in every mode, as the same button does on a touch panel: a toggle turning on, each repeat of a Hold Repeat, and a short press of a Tap / Hold all run the whole list. A toggle with no Off Action runs its actions again when pressed while on, and a Tap / Hold with no Long Press Action runs them on a long press as well.
 
 **Toggle** is state-aware. Pick a state key to watch, set the "on" value, and configure On Action and Off Action separately. The button reads the current state to decide which action to fire. Set **On Label** / **Off Label** to change the physical button text per state (e.g., "ON" when active, "OFF" when inactive). The "on" value is compared as on a touch panel: words in any case, a value of `true` matches a device that reports `on`, `yes` or `1`, and `1` matches `1.0`. A toggle with no "on" value set never reads on, so a press always fires its On Action.
 
@@ -101,7 +103,7 @@ Separate from button modes, the Visual Feedback section lets you set state-drive
 
 Feedback reads a value the way a touch panel does. A named state matches in any case, so a state `on` lights for a device that reports `ON`, and for `true`. "Active when value equals" compares the same way, so the **On / Off** preset (`true`) lights for a projector that reports `on`. Before a device reports, a key shows its default state (or its blank state when none is chosen), and "active when" is not active. A state left with no settings of its own keeps the key's own look.
 
-Keys that run a macro also show the macro's progress automatically: an amber border with a spinner glyph while it runs, a brief green flash when it completes, and a red flash if it fails -- no matter where the macro was started from (the deck, a panel, a trigger, or a schedule). Neo touch keys pulse the same colors.
+Keys that run a macro also show the macro's progress automatically: an amber border with a spinner glyph while it runs, a brief green flash when it completes, and a red flash if it fails -- no matter where the macro was started from (the deck, a panel, a trigger, or a schedule). Neo touch keys pulse the same colors. A key shows the macros its actions run, and those its Off Action or Long Press Action runs when its mode uses one, as a touch panel marks the same button busy.
 
 ### Hiding Buttons
 

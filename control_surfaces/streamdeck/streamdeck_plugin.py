@@ -53,13 +53,13 @@ from .declared_decks import (
 )
 from .key_entries import (
     action_list,
-    alternate_action,
     assignment_for,
     press_actions,
     unwrap_binding,
     variable_name,
     write_door,
 )
+from .key_press import HOLD, PRESS, TOGGLE_OFF, key_mode, press_entry, runs
 from .deck_answers import answer_address, answer_serial, scan_listing
 from .deck_classes import net_deck_class
 from .deck_profile import (
@@ -309,7 +309,7 @@ class StreamDeckPlugin:
     PLUGIN_INFO = {
         "id": "streamdeck",
         "name": "Elgato Stream Deck",
-        "version": "1.42.0",
+        "version": "1.43.0",
         "author": "OpenAVC",
         "description": "Use Elgato Stream Deck hardware as a physical control surface.",
         "usage": (
@@ -1529,7 +1529,7 @@ class StreamDeckPlugin:
 
         In order: the release ends the press, an overlay swallows the input,
         the press is echoed and announced, then the key's entry runs in its
-        press mode (``_KEY_MODES``; tap when the mode is anything else).
+        press mode (``_KEY_MODES``, read by key_press.key_mode).
         """
         await self._note_input(session)
         if not pressed:
@@ -1557,13 +1557,13 @@ class StreamDeckPlugin:
         if pressed:
             await self._hold_highlight(session, key_index)
 
-        actions = press_actions(assignment.get("bindings", {}))
-        if not actions or not actions[0]:
+        bindings = assignment.get("bindings", {})
+        if not press_actions(bindings):
             return
-        handler = self._key_mode_handler(actions[0].get("mode", "tap"))
-        await getattr(self, handler)(session, key_index, pressed, actions)
+        handler = self._key_mode_handler(key_mode(bindings))
+        await getattr(self, handler)(session, key_index, pressed, bindings)
 
-    # What a key's press does, by the first action's mode.
+    # What a key's press does, by its mode (key_press.key_mode).
     _KEY_MODES = (
         ("hold_repeat", "_press_hold_repeat"),
         ("toggle", "_press_toggle"),
@@ -1620,52 +1620,53 @@ class StreamDeckPlugin:
         if session.drawable:
             await self._render_button(session, key_index)
 
-    async def _press_tap(self, session, key_index, pressed, actions):
+    async def _run_key(self, session, key_index, bindings, sent):
+        """Run what ``sent`` (key_press.PRESS, TOGGLE_OFF or HOLD) runs on a
+        key with these bindings (key_press.runs), in order."""
+        await self._execute_actions(session, runs(bindings, sent), f"key {key_index}")
+
+    async def _press_tap(self, session, key_index, pressed, bindings):
         """Tap: every action in order, on the press."""
         if pressed:
-            await self._execute_actions(session, actions, f"key {key_index}")
+            await self._run_key(session, key_index, bindings, PRESS)
 
-    async def _press_hold_repeat(self, session, key_index, pressed, actions):
-        """Hold-repeat: the first action every ``hold_repeat_ms`` while held
-        (the panel's default when none usable is written: press_timing.py).
-        The release's ``_end_press`` stops it."""
+    async def _press_hold_repeat(self, session, key_index, pressed, bindings):
+        """Hold-repeat: every action in order, every ``hold_repeat_ms`` while
+        held (the panel's default when none usable is written:
+        press_timing.py). The release's ``_end_press`` stops it."""
         if not pressed:
             return
-        press = actions[0]
         self._cancel_hold(session, key_index)
         # The task id is stored before any await, so a release that arrives
-        # while the first action runs finds the task to cancel. The periodic
-        # task fires the action almost at once.
-        interval = press_seconds(press.get("hold_repeat_ms"), "hold_repeat_ms")
+        # while the first run is under way finds the task to cancel. The
+        # periodic task runs the actions almost at once.
+        interval = press_seconds(press_entry(bindings).get("hold_repeat_ms"), "hold_repeat_ms")
         session.hold_tasks[key_index] = self.api.create_periodic_task(
-            lambda: self._execute_action(session, press, f"key {key_index}"),
+            lambda: self._run_key(session, key_index, bindings, PRESS),
             interval_seconds=interval,
             name=f"hold_repeat_{session.serial}_{key_index}",
         )
 
-    async def _press_toggle(self, session, key_index, pressed, actions):
-        """Toggle: on the press, the ``off_action`` while the toggle key reads
-        on, else the first action; a key with on/off labels redraws a tenth of
-        a second later, once the state has had time to change."""
+    async def _press_toggle(self, session, key_index, pressed, bindings):
+        """Toggle: on the press, what its Off runs while the toggle key reads
+        on, else every action in order (key_press.runs); a key with on/off
+        labels redraws a tenth of a second later, once the state has had time
+        to change."""
         if not pressed:
             return
-        press = actions[0]
-        off_action = alternate_action(press, "off_action")
+        press = press_entry(bindings)
         is_on = await self._toggle_is_on(press)
-        if is_on and off_action:
-            await self._execute_action(session, off_action, f"key {key_index}")
-        else:
-            await self._execute_action(session, press, f"key {key_index}")
+        await self._run_key(session, key_index, bindings, TOGGLE_OFF if is_on else PRESS)
         if press.get("on_label", "") or press.get("off_label", ""):
             await asyncio.sleep(0.1)
             await self._render_button(session, key_index)
 
-    async def _press_tap_hold(self, session, key_index, pressed, actions):
-        """Tap or hold: at the release, the ``hold_action`` when the key was
-        held ``hold_threshold_ms`` or longer (the panel's default when none
-        usable is written: press_timing.py), else the first action."""
-        press = actions[0]
-        threshold = press_seconds(press.get("hold_threshold_ms"), "hold_threshold_ms")
+    async def _press_tap_hold(self, session, key_index, pressed, bindings):
+        """Tap or hold: at the release, what a long press runs when the key
+        was held ``hold_threshold_ms`` or longer (the panel's default when
+        none usable is written: press_timing.py), else every action in order
+        (key_press.runs)."""
+        threshold = press_seconds(press_entry(bindings).get("hold_threshold_ms"), "hold_threshold_ms")
         if pressed:
             session.press_times[key_index] = asyncio.get_event_loop().time()
             return
@@ -1674,11 +1675,7 @@ class StreamDeckPlugin:
             # while the button was hidden) fires nothing.
             return
         held = asyncio.get_event_loop().time() - session.press_times.pop(key_index)
-        hold_action = alternate_action(press, "hold_action")
-        if held >= threshold and hold_action:
-            await self._execute_action(session, hold_action, f"key {key_index}")
-        else:
-            await self._execute_action(session, press, f"key {key_index}")
+        await self._run_key(session, key_index, bindings, HOLD if held >= threshold else PRESS)
 
     async def _toggle_is_on(self, press):
         """Whether a toggle key's ``toggle_key`` reads as on (looks.toggle_lit:

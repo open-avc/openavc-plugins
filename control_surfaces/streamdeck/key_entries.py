@@ -14,11 +14,11 @@ config check (config_check.py) is what reports them. ``ACTION_KINDS`` are the
 action types a deck runs: the plugin has one runner for each, and the config
 check reports any other type. ``write_door`` is what a state.set action, a dial
 adjust or a zone fader may write; the plugin writes through it and the config
-check reports a key it refuses. A toggle's ``off_action`` and a tap-hold's
-``hold_action`` run in place of the press only as an object with something in
-it (``alternate_action``); anything else runs the press itself. The page walk
-(pages.py), the macro marks (watch_keys.py) and the config check read any
-object there, an empty one included, which none of them can tell apart.
+check reports a key it refuses. What a key's press runs, its toggle's
+``off_action`` and its tap-hold's ``hold_action`` included, and which macros
+light the key, is key_press.py's. The page walk (pages.py) and the config check
+read any object in an ``off_action`` or a ``hold_action``, an empty one
+included, on any action of the press.
 """
 
 # The action types a deck runs, in the order the config check lists them.
@@ -47,10 +47,10 @@ def unwrap_binding(value):
     that carries the key's mode and its settings. A single action object is
     read as itself; a list whose first entry is not an object reads as None.
 
-    Not the same reading as ``press_actions(...)[0]``, which skips entries
-    that are not objects: a press that starts with one runs its first object
-    as the key's mode, but that action's toggle key is neither watched nor
-    drawn as a toggle label.
+    Not the same reading as the press's (``key_press.press_entry``, the
+    first object), which skips entries that are not objects: a press that
+    starts with one runs its first object as the key's mode, but that
+    action's toggle key is neither watched nor drawn as a toggle label.
     """
     if isinstance(value, list) and len(value) > 0:
         return value[0] if isinstance(value[0], dict) else None
@@ -60,19 +60,12 @@ def unwrap_binding(value):
 
 
 def press_actions(bindings):
-    """A key's ``press`` binding as a list of actions. The first one carries
-    the key's mode and its toggle and hold settings; a tap key fires them all
-    in order."""
+    """A key's ``press`` binding as a list of actions, which a press runs in
+    order in every mode (key_press.py). The first one carries the key's mode
+    and its toggle and hold settings."""
     if not isinstance(bindings, dict):
         return []
     return action_list(bindings.get("press"))
-
-
-def alternate_action(press, field):
-    """A press action's ``off_action`` or ``hold_action`` (``field``) when it
-    is an object with something in it, else None."""
-    action = press.get(field)
-    return action if isinstance(action, dict) and action else None
 
 
 def global_buttons(cfg):

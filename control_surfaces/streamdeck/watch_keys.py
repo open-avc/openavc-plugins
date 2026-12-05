@@ -24,9 +24,9 @@ Three rules worth knowing before changing this:
   same adjust key, and a zone draws its value from ``value_source``; the drag
   key only sets a meter's bounds.
 - A macro's run lights only keys: ``macro_keys`` maps each macro a key's press
-  runs (any action in the list, and each one's ``off_action`` and
-  ``hold_action``) to the ``(page, index)`` keys that show it, page None for a
-  locked key (lit on whatever page is showing).
+  runs (key_press.macros_run: what its press, and the Off action or Long Press
+  action its mode sends, run) to the ``(page, index)`` keys that show it, page
+  None for a locked key (lit on whatever page is showing).
 """
 
 from dataclasses import dataclass, field
@@ -38,9 +38,9 @@ from .key_entries import (
     global_buttons,
     objects,
     page_buttons,
-    press_actions,
     unwrap_binding,
 )
+from .key_press import macros_run
 from .reading_offline import with_presence
 from .screens import info_items
 
@@ -149,23 +149,12 @@ def _info_keys(info_items):
     return keys
 
 
-def _macros_run(action):
-    """The macros one press action runs: itself, its ``off_action`` and its
-    ``hold_action``, each when it is a macro action naming one."""
-    runs = (action, action.get("off_action"), action.get("hold_action"))
-    return [
-        str(run["macro"]) for run in runs
-        if isinstance(run, dict) and run.get("action") == "macro" and run.get("macro")
-    ]
-
-
 def _entry_macros(btn):
-    """The macros a key entry's press runs, in order; none for an entry with
-    no index (it has no key to light)."""
+    """The macros a key entry's press runs (key_press.macros_run); none for
+    an entry with no index (it has no key to light)."""
     if btn.get("index") is None:
         return []
-    actions = press_actions(btn.get("bindings", {}))
-    return [macro for action in actions for macro in _macros_run(action)]
+    return macros_run(btn.get("bindings", {}))
 
 
 def macro_keys(cfg):

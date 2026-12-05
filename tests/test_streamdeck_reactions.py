@@ -226,9 +226,11 @@ async def test_setup_collects_each_watch_set_exactly():
     # Two info items at most; a legacy ``key`` becomes the value source.
     assert session.watch.info_strip == {"var.il", "var.iv", "var.ifb", "var.legacy"}
     assert session.watch.brightness == {"var.b1", "var.b2"}
+    # A toggle with no value that means on never sends its Off, and a tap
+    # never its Long Press, so neither lights its key.
     assert session.watch.macro_keys == {
-        "m_on": {(0, 0)}, "m_off": {(0, 0)},
-        "m1": {(1, 1)}, "m_hold": {(1, 1)}, "m1b": {(1, 1)},
+        "m_on": {(0, 0)},
+        "m1": {(1, 1)}, "m1b": {(1, 1)},
         "m_global": {(None, 2)},
         "m_p2": {(2, 3)},
     }
@@ -668,7 +670,7 @@ async def test_hold_repeat_starts_one_periodic_task_and_release_ends_it():
     assert session.hold_tasks == {0: "task-1"}
     assert not any(c[0] == "_execute_action" for c in calls)
     await tasks[0]["fn"]()
-    assert calls[-1] == ("_execute_action", session, press, "key 0")
+    assert calls[-1] == ("_execute_actions", session, [press], "key 0")
     calls.clear()
     await plugin._on_key_change(session, session.deck, 0, False)
     assert calls[0] == ("cancel_task", "task-1")
@@ -709,10 +711,10 @@ async def test_toggle_fires_off_action_when_the_key_reads_on():
     plugin, state, session, calls, _ = _press_rig({"buttons": [_key(**press)]})
     state.set("var.mute", "on", source="test")
     await plugin._on_key_change(session, session.deck, 0, True)
-    assert calls[-1] == ("_execute_action", session, off, "key 0")
+    assert calls[-1] == ("_execute_actions", session, [off], "key 0")
     state.set("var.mute", "off", source="test")
     await plugin._on_key_change(session, session.deck, 0, True)
-    assert calls[-1] == ("_execute_action", session, press, "key 0")
+    assert calls[-1] == ("_execute_actions", session, [press], "key 0")
 
 
 @pytest.mark.asyncio
@@ -724,7 +726,7 @@ async def test_toggle_without_a_value_that_means_on_always_fires_its_action():
     for value in (1, 0, "", "x", True):
         state.set("var.p", value, source="test")
         await plugin._on_key_change(session, session.deck, 0, True)
-        assert calls[-1] == ("_execute_action", session, press, "key 0"), value
+        assert calls[-1] == ("_execute_actions", session, [press], "key 0"), value
 
 
 @pytest.mark.asyncio
@@ -738,7 +740,7 @@ async def test_toggle_reads_its_value_as_a_touch_panel_does():
     for value, expected in (("on", off), ("ON", off), (1, off), ("off", press), (0, press)):
         state.set("var.p", value, source="test")
         await plugin._on_key_change(session, session.deck, 0, True)
-        assert calls[-1] == ("_execute_action", session, expected, "key 0"), value
+        assert calls[-1] == ("_execute_actions", session, [expected], "key 0"), value
 
 
 @pytest.mark.asyncio
@@ -752,7 +754,7 @@ async def test_toggle_whose_device_is_away_fires_its_action_not_its_off_action()
                                ("online", off)):
         state.set("device.proj.presence", presence, source="test")
         await plugin._on_key_change(session, session.deck, 0, True)
-        assert calls[-1] == ("_execute_action", session, expected, "key 0"), presence
+        assert calls[-1] == ("_execute_actions", session, [expected], "key 0"), presence
 
 
 @pytest.mark.asyncio
@@ -768,7 +770,7 @@ async def test_toggle_fires_press_without_a_usable_off_action_or_key():
         plugin, state, session, calls, _ = _press_rig({"buttons": [_key(**press)]})
         state.set("var.p", True, source="test")
         await plugin._on_key_change(session, session.deck, 0, True)
-        assert calls[-1] == ("_execute_action", session, press, "key 0"), extra
+        assert calls[-1] == ("_execute_actions", session, [press], "key 0"), extra
 
 
 @pytest.mark.asyncio
@@ -793,14 +795,14 @@ async def test_toggle_with_labels_redraws_a_tenth_of_a_second_after_the_action(m
         plugin, _, session, calls, _ = _press_rig({"buttons": [_key(**press)]})
         sleeps.clear()
         await plugin._on_key_change(session, session.deck, 0, True)
-        assert [c[0] for c in calls[-2:]] == ["_execute_action", "_render_button"]
+        assert [c[0] for c in calls[-2:]] == ["_execute_actions", "_render_button"]
         assert sleeps == [0.1]
     press = {"mode": "toggle", "toggle_key": "var.p", "action": "macro", "macro": "on",
              "on_label": "", "off_label": ""}
     plugin, _, session, calls, _ = _press_rig({"buttons": [_key(**press)]})
     sleeps.clear()
     await plugin._on_key_change(session, session.deck, 0, True)
-    assert calls[-1][0] == "_execute_action"
+    assert calls[-1][0] == "_execute_actions"
     assert sleeps == []
 
 
@@ -816,11 +818,11 @@ async def test_tap_hold_chooses_by_how_long_the_key_was_held():
     assert not any(c[0].startswith("_execute") for c in calls)
     session.press_times[0] = loop.time() - 0.5
     await plugin._on_key_change(session, session.deck, 0, False)
-    assert calls[-1] == ("_execute_action", session, hold, "key 0")
+    assert calls[-1] == ("_execute_actions", session, [hold], "key 0")
     assert session.press_times == {}
     session.press_times[0] = loop.time() - 0.2
     await plugin._on_key_change(session, session.deck, 0, False)
-    assert calls[-1] == ("_execute_action", session, press, "key 0")
+    assert calls[-1] == ("_execute_actions", session, [press], "key 0")
 
 
 @pytest.mark.asyncio
@@ -833,10 +835,10 @@ async def test_tap_hold_reads_its_threshold_the_way_the_panel_does(written, thre
     plugin, _, session, calls, _ = _press_rig({"buttons": [_key(**press)]})
     session.press_times[0] = loop.time() - (threshold - 0.05)
     await plugin._on_key_change(session, session.deck, 0, False)
-    assert calls[-1] == ("_execute_action", session, press, "key 0")
+    assert calls[-1] == ("_execute_actions", session, [press], "key 0")
     session.press_times[0] = loop.time() - (threshold + 0.05)
     await plugin._on_key_change(session, session.deck, 0, False)
-    assert calls[-1] == ("_execute_action", session, hold, "key 0")
+    assert calls[-1] == ("_execute_actions", session, [hold], "key 0")
 
 
 @pytest.mark.asyncio
@@ -848,10 +850,10 @@ async def test_tap_hold_defaults_and_fallbacks():
     plugin, _, session, calls, _ = _press_rig({"buttons": [_key(**press)]})
     session.press_times[0] = loop.time() - 0.45
     await plugin._on_key_change(session, session.deck, 0, False)
-    assert calls[-1] == ("_execute_action", session, press, "key 0")
+    assert calls[-1] == ("_execute_actions", session, [press], "key 0")
     session.press_times[0] = loop.time() - 0.6
     await plugin._on_key_change(session, session.deck, 0, False)
-    assert calls[-1] == ("_execute_action", session, hold, "key 0")
+    assert calls[-1] == ("_execute_actions", session, [hold], "key 0")
     # A long hold with no usable hold action fires the press.
     for hold_action in (None, "x", {}):
         press = {"mode": "tap_hold", "action": "macro", "macro": "short",
@@ -859,7 +861,7 @@ async def test_tap_hold_defaults_and_fallbacks():
         plugin, _, session, calls, _ = _press_rig({"buttons": [_key(**press)]})
         session.press_times[0] = loop.time() - 5
         await plugin._on_key_change(session, session.deck, 0, False)
-        assert calls[-1] == ("_execute_action", session, press, "key 0"), hold_action
+        assert calls[-1] == ("_execute_actions", session, [press], "key 0"), hold_action
 
 
 @pytest.mark.asyncio

@@ -587,7 +587,8 @@ async def test_toggle_fires_off_action_when_active_else_primary():
         {"action": "macro", "macro": "turn_on", "mode": "toggle",
          "toggle_key": "device.p.power", "toggle_value": "on",
          "off_action": {"action": "macro", "macro": "turn_off"}},
-        # An extra action is ignored in toggle mode (toggle uses the first entry).
+        # Every action runs on the press, as on a touch panel; the Off action
+        # alone runs while the toggle is on.
         {"action": "macro", "macro": "extra"},
     ]}}]}
     plugin, state, macros, _devices = _make_plugin_with_recorders(config)
@@ -597,7 +598,7 @@ async def test_toggle_fires_off_action_when_active_else_primary():
     assert macros.executed == ["turn_off"]
     state.set("device.p.power", "off", source="test")
     await plugin._on_key_change(session, None, 0, True)
-    assert macros.executed == ["turn_off", "turn_on"]
+    assert macros.executed == ["turn_off", "turn_on", "extra"]
 
 
 @pytest.mark.asyncio
@@ -2703,15 +2704,18 @@ async def test_overlay_dismissing_input_is_not_echoed(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_macro_key_map_built_from_all_binding_slots():
+async def test_macro_key_map_holds_what_each_key_s_press_runs():
+    """Every press action, and the Off or Long Press action the key's mode
+    sends; an Off action left on a tap never runs, so it lights nothing."""
     config = {"buttons": [
         {"index": 0, "page": 0, "bindings": {"press": [
-            {"action": "macro", "macro": "m1"},
+            {"action": "macro", "macro": "m1",
+             "off_action": {"action": "macro", "macro": "m_tap_off"}},
             {"action": "macro", "macro": "m2"},
         ]}},
         {"index": 3, "page": 1, "bindings": {"press": [
             {"action": "macro", "macro": "m1", "mode": "toggle",
-             "toggle_key": "var.x",
+             "toggle_key": "var.x", "toggle_value": "on",
              "off_action": {"action": "macro", "macro": "m_off"}},
         ]}},
     ]}
