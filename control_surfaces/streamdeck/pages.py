@@ -15,9 +15,8 @@ is page 2 and ``true`` page 1; a value ``int()`` refuses names no page, an
 infinite number included. The deck's navigate, a page key's highlight, the
 auto_page rules, the set_page action and the config check all read a page
 here, so the check never reports a page the deck goes to. OpenAVC's Stream
-Deck view counts pages with its own copy of this rule to preview them,
-reading only whole numbers, so the two can differ on a navigate to a page
-such as 2.7.
+Deck view counts pages with its own copy of this rule to preview them, held
+to it by tests/fixtures/streamdeck_preview_cases.json.
 """
 
 from .dials import ZONE_ACTIONS

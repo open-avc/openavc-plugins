@@ -132,7 +132,7 @@ def meter_fill(meter, raw_value, bounds_source=None):
     ``thresholds`` entry the value reaches, else ``color``, else the accent
     default.
     """
-    if not _draws(meter, bounds_source):
+    if not meter_draws(meter, bounds_source):
         return None
     value = as_number(raw_value)
     if value is None:
@@ -206,9 +206,10 @@ def _first_number(*values):
     return values[-1]
 
 
-def _draws(meter, bounds_source):
-    """False for ``"meter": false``; True for an enabled meter, or one the
-    surrounding adjust turns on by declaring both bounds."""
+def meter_draws(meter, bounds_source):
+    """False for ``"meter": false``; True for an enabled meter (``true`` or an
+    object), and for any other value when the surrounding adjust declares
+    both bounds (``_both_bounds``)."""
     if meter is False:
         return False
     if meter is True or isinstance(meter, dict):
