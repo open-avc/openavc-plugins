@@ -650,12 +650,8 @@ class StreamDeckPlugin:
         is a config the deck can use as written."""
         return config_problems(config)
 
-    @classmethod
-    def config_references(cls, config):
-        """Each macro a key, a dial or a touch strip zone runs, with the
-        place it sits ("Page 2, Key 5"). OpenAVC asks before a macro is
-        deleted, to list what still runs it (references.py)."""
-        return config_references(config)
+    # The macros its keys, dials and zones run, for a macro delete (references.py).
+    config_references = staticmethod(config_references)
 
     def __init__(self):
         self.api = None
