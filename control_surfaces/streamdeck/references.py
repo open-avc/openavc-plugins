@@ -12,12 +12,13 @@ and its Long Press run, each only when its mode sends it
 (``key_press.macros_run``), and a ``buttons`` entry a locked key shadows runs
 nothing (``key_entries.page_buttons``). A dial runs each gesture it takes
 (``dials.DIAL_ACTIONS``), and a zone each touch (``dials.ZONE_ACTIONS``). A
-key, a dial or a page whose number is not a whole number, 0 or more, is on
-no key, dial or page, so it runs nothing (as the config check says).
+key, a dial or a page is numbered as the deck numbers it
+(``key_entries.slot_number``), and one on no key, dial or page runs nothing
+(as the config check says).
 """
 
 from .dials import DIAL_ACTIONS, ZONE_ACTIONS
-from .key_entries import action_list, global_buttons, objects, page_buttons
+from .key_entries import action_list, entry_index, entry_page, global_buttons, objects, page_buttons
 from .key_press import macro_named, macros_run
 
 #: The field type OpenAVC reads a macro under.
@@ -66,7 +67,7 @@ def _key_place(cfg, entry):
     """A paged key's place: its page (by its name, when it has one) and its
     key, numbered from 1."""
     key = _slot_place("Key", entry)
-    page = _slot_number(entry.get("page", 0))
+    page = entry_page(entry)
     if key is None or page is None:
         return None
     names = cfg.get("page_names")
@@ -77,16 +78,8 @@ def _key_place(cfg, entry):
 def _slot_place(noun, entry, after=""):
     """``Key 3`` or ``Dial 1`` for an entry's index, counted from 1; None
     for an index that is no slot."""
-    index = _slot_number(entry.get("index"))
+    index = entry_index(entry)
     return None if index is None else f"{noun} {index + 1}{after}"
-
-
-def _slot_number(value):
-    """A key, dial or page number as a whole number, 0 or more; None for
-    anything else (true is not 1)."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    return int(value) if value >= 0 and float(value).is_integer() else None
 
 
 def _run_by(entry, fields):

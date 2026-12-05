@@ -206,14 +206,15 @@ def test_a_strip_zone_counts_its_touch_and_long_touch_only():
     assert _count({"touchscreen": [{"zones": [zone]}]}) == 1
 
 
-def test_a_page_is_whatever_int_makes_of_the_value():
+def test_a_key_counts_the_page_it_shows_on():
     def via_key(page):
         return _count({"buttons": [{"index": 0, "page": page}]})
 
     assert via_key(True) == 2
-    assert via_key(2.7) == 3
-    assert via_key("3") == 4
-    assert via_key(" 3 ") == 4
+    assert via_key(3.0) == 4
+    assert via_key(2.7) == 1
+    assert via_key("3") == 1
+    assert via_key(" 3 ") == 1
     assert via_key("2.7") == 1
     assert via_key("x") == 1
     assert via_key(None) == 1
@@ -222,11 +223,21 @@ def test_a_page_is_whatever_int_makes_of_the_value():
     assert via_key([2]) == 1
 
 
-def test_an_infinite_page_raises_out_of_the_count():
-    with pytest.raises(OverflowError):
-        _count({"buttons": [{"index": 0, "page": float("inf")}]})
-    with pytest.raises(OverflowError):
-        _count({"buttons": [dict(_press(_nav(float("-inf"))), index=0)]})
+def test_a_navigate_page_is_whatever_int_makes_of_the_value():
+    def via_nav(page):
+        return _count({"buttons": [dict(_press(_nav(page)), index=0)]})
+
+    assert via_nav(True) == 2
+    assert via_nav(2.7) == 3
+    assert via_nav("3") == 4
+    assert via_nav(" 3 ") == 4
+    assert via_nav("2.7") == 1
+    assert via_nav(-4) == 1
+
+
+def test_an_infinite_page_names_no_page_in_the_count():
+    assert _count({"buttons": [{"index": 0, "page": float("inf")}]}) == 1
+    assert _count({"buttons": [dict(_press(_nav(float("-inf"))), index=0)]}) == 1
 
 
 def test_the_relative_page_words_and_a_missing_page_count_nothing():
@@ -302,9 +313,9 @@ async def test_a_numeric_navigate_lets_any_other_error_through():
 
 
 @pytest.mark.asyncio
-async def test_an_infinite_navigate_raises():
-    with pytest.raises(OverflowError):
-        await _navigate(float("inf"))
+async def test_an_infinite_navigate_does_nothing():
+    for page in (float("inf"), float("-inf")):
+        assert await _navigate(page) == ([], []), page
 
 
 # ──── The other action types ────

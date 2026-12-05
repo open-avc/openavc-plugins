@@ -25,9 +25,10 @@ deck does both itself, so this module is its copy of both, for a key's
   only from a tap-and-hold held past its threshold.
 - **What each runs** (``runs``): the press runs every action in the list, in
   order, whatever the mode. The Off runs the ``off_action``, and a long
-  press the ``hold_action``, of the first action that has one; one written
-  as nothing, empty or as no action runs the press instead (a touch panel
-  runs nothing there). An entry with no action of its own (a first entry
+  press the ``hold_action``, of the first action that has one
+  (``held_at``); one written as nothing, empty or as no action runs the
+  press instead (``runs_itself``; a touch panel runs nothing there), which
+  the config check says. An entry with no action of its own (a first entry
   that holds only the press's settings) runs nothing.
 - **The macros a press runs** (``macros_run``): those its press, its Off
   and its Long Press run, each only when the key's mode sends it, each named
@@ -56,9 +57,20 @@ HOLD = "hold"
 _HELD = {TOGGLE_OFF: ("off_action", "toggle"), HOLD: ("hold_action", "tap_hold")}
 
 
+def _press(bindings):
+    """A key's press binding as written, or None."""
+    return bindings.get("press") if isinstance(bindings, dict) else None
+
+
 def _actions(bindings):
     """A key's press binding as a list of action objects."""
-    return action_list(bindings.get("press")) if isinstance(bindings, dict) else []
+    return action_list(_press(bindings))
+
+
+def _entry_at(press, at):
+    """The action at ``at`` of a press binding (``press_entry_at``,
+    ``held_at``): its list entry, or the action written alone."""
+    return press[at] if isinstance(press, list) else press
 
 
 def press_entry_at(press):
@@ -77,11 +89,11 @@ def press_entry(bindings):
     """The press action that carries a key's mode and its settings: the first
     action object of its press binding (``press_entry_at``), an empty object
     when it has none."""
-    press = bindings.get("press") if isinstance(bindings, dict) else None
+    press = _press(bindings)
     at = press_entry_at(press)
     if at is None:
         return {}
-    return press[at] if isinstance(press, list) else press
+    return _entry_at(press, at)
 
 
 def key_mode(bindings):
@@ -108,17 +120,41 @@ def sends(bindings, interaction):
     return mode != "toggle" or press_entry(bindings).get("toggle_value") is not None
 
 
+def held_at(press, field):
+    """Where the ``off_action`` or ``hold_action`` (``field``) a key's Off or
+    long press reads sits in its press binding: the index of the first action
+    object that has ``field``, 0 for one action written alone that has it,
+    None when no action has it."""
+    if isinstance(press, dict):
+        return 0 if field in press else None
+    if not isinstance(press, list):
+        return None
+    return next(
+        (i for i, entry in enumerate(press) if isinstance(entry, dict) and field in entry), None,
+    )
+
+
+def runs_itself(held):
+    """True for an ``off_action`` or ``hold_action`` as written that runs
+    itself: an action object with something in it. Anything else (null,
+    empty, not an object) runs the press instead."""
+    return isinstance(held, dict) and bool(held)
+
+
 def runs(bindings, interaction):
     """The actions ``interaction`` runs on a key, in order: every action of
-    the press list for ``PRESS``; for ``TOGGLE_OFF`` or ``HOLD``, what the
-    first action with an ``off_action`` or a ``hold_action`` holds there,
-    when that is an action object with something in it, else the press."""
+    the press list for ``PRESS``; for ``TOGGLE_OFF`` or ``HOLD``, the
+    ``off_action`` or ``hold_action`` ``held_at`` finds, when it runs itself
+    (``runs_itself``), else the press."""
     actions = _actions(bindings)
     if interaction == PRESS:
         return actions
     field = _HELD[interaction][0]
-    held = next((action[field] for action in actions if field in action), None)
-    return [held] if isinstance(held, dict) and held else actions
+    press = _press(bindings)
+    at = held_at(press, field)
+    if at is None or not runs_itself(_entry_at(press, at)[field]):
+        return actions
+    return [_entry_at(press, at)[field]]
 
 
 def macro_named(action):

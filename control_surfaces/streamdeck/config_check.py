@@ -3,17 +3,24 @@ What validate_config() reports: each part of a proposed config the deck
 would skip or read as something else, as a sentence naming the part, what
 is wrong with it and what the deck does instead.
 
-Each rule mirrors the reader that uses the part, so the check never refuses
-a shape the deck uses; the virtual and network deck lists are read through
-the same helpers the watchdog uses (declared_decks.py), an adjust through
-the one the dials and the strip use (dials.live_adjust), and the idle dim
-through the deck's own (brightness.idle_dim_setting). Nothing the Stream
-Deck view can save is refused either, since it re-sends the whole config on
-every edit: an unfinished entry (a rule with no state key yet, an action
-with no type yet), and a value typed into one of its number boxes (a zone
-position or width, a network port, a press timing), are left to the deck to
-make of. A key
-the deck would write but cannot (a panel control or a device state) is
+Each rule asks the reader the deck uses for the part, so the check speaks
+when the deck does not use a part as written and never refuses a shape the
+deck uses: the virtual and network deck lists through the watchdog's
+helpers (declared_decks.py), a key's, a dial's and a page's number through
+the lookups' (key_entries.slot_number), a press timing through
+press_timing.written_ms, what turning a toggle off and a long press run
+through key_press.py's, an operator through conditions.py's, any other
+number (a level, an adjust's step and bounds) through
+conditions.coerce_numeric, which reads "nan" and "inf" as none, an adjust
+through the one the dials and the strip use (dials.live_adjust), and the
+idle dim through brightness.idle_dim_setting.
+tests/test_streamdeck_check_reads_as_the_deck.py runs the check and those
+readers over one set of cases. Nothing the Stream Deck view can save is
+refused either, since it re-sends the whole config on every edit: an
+unfinished entry (a rule with no state key yet, an action with no type
+yet), and a value typed into one of its number boxes (a zone position or
+width, a press timing), are left to the deck to make of; its network port
+box takes only a port from 1 to 65535. A key the deck would write but cannot (a panel control or a device state) is
 refused: the view offers only variables there, and the deck would drop the
 write at every press.
 
@@ -25,13 +32,13 @@ import functools
 import json
 
 from .brightness import DEFAULT_LEVEL, idle_dim_setting
-from .conditions import KNOWN_OPERATORS, coerce_numeric
+from .conditions import OPERATORS, canonical_operator, coerce_numeric, reads_operator
 from .declared_decks import (
-    _virtual_deck, endpoint_key, network_endpoint, virtual_model, virtual_serial,
+    _virtual_deck, endpoint_key, network_endpoint, usable_port, virtual_model, virtual_serial,
 )
 from .dials import DIAL_ACTIONS, ZONE_ACTIONS, live_adjust
-from .key_entries import ACTION_KINDS, write_door
-from .key_press import KEY_MODES, press_entry_at
+from .key_entries import ACTION_KINDS, entry_page, slot_number, write_door
+from .key_press import HOLD, KEY_MODES, TOGGLE_OFF, held_at, press_entry_at, runs_itself, sends
 from .pages import NEXT_PAGE, PREV_PAGE, page_number
 from .press_timing import PRESS_TIMING_DEFAULTS, written_ms
 from .screens import IDLE_MODES
@@ -50,16 +57,13 @@ _OWN_ID = "streamdeck"
 
 
 def _shown(value):
-    return json.dumps(value) if isinstance(value, (str, int, float, bool)) else type(value).__name__
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return json.dumps(value)
+    return type(value).__name__
 
 
 def _is_number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool)
-
-
-def _is_slot_number(value):
-    """A key, dial or page number: a whole number, 0 or more."""
-    return _is_number(value) and float(value).is_integer() and value >= 0
 
 
 def _is_set_but_not(value, kind):
@@ -91,16 +95,13 @@ def _each_serial(mapping, name, check):
 
 
 def _number_problems(entry, path, fields, consequence):
-    """Each of ``fields`` that is set and does not read as a number."""
+    """Each of ``fields`` that is set and that the deck reads as no number
+    (conditions.coerce_numeric: "nan" and "inf" are none)."""
     return [
         f"{_join(path, field)} {_shown(entry.get(field))} is not a number, so {consequence}."
         for field in fields
-        if _is_set_but_number_less(entry.get(field))
+        if entry.get(field) is not None and coerce_numeric(entry.get(field)) is None
     ]
-
-
-def _is_set_but_number_less(value):
-    return value is not None and coerce_numeric(value) is None
 
 
 def _required_number_problems(entry, path, field, consequence):
@@ -135,10 +136,11 @@ def _write_problems(key, path, consequence):
 
 
 def _slot_problems(index, path, noun):
-    """A key's or dial's ``index``."""
+    """A key's or dial's ``index``, read as the deck reads it
+    (key_entries.slot_number)."""
     if index is None:
         return [f"{path} has no index, so it is on no {noun}."]
-    if _is_slot_number(index):
+    if slot_number(index) is not None:
         return []
     return [
         f"{path}: index {_shown(index)} is not a {noun} number (0 or more), so it is on no {noun}."
@@ -219,19 +221,18 @@ def _blank_operator(cond):
     return operator is None or (isinstance(operator, str) and not operator.strip())
 
 
-def _unknown_operator(operator):
-    return not isinstance(operator, str) or operator not in KNOWN_OPERATORS
-
-
 def _operator_problems(cond, path, consequence):
-    """What the deck makes of a condition's operator, when it cannot read it."""
+    """What the deck makes of a condition's operator, when it reads one
+    (conditions.reads_operator) it does not know."""
+    if not reads_operator(cond):
+        return []
     if _blank_operator(cond):
         return [f"{path}: operator is blank, so {consequence}."]
     operator = cond.get("operator", "eq")
-    if _unknown_operator(operator):
+    if canonical_operator(operator) is None:
         return [
             f"{path}: operator {_shown(operator)} is not one the deck knows "
-            f"(eq, ne, gt, lt, gte, lte, truthy, falsy), so {consequence}."
+            f"({', '.join(OPERATORS)}), so {consequence}."
         ]
     return []
 
@@ -304,14 +305,35 @@ def _timing_problems(press, path):
     ]
 
 
+# What turning a toggle off and a long press send, and what they run when the
+# action written for them does not run itself (key_press.runs_itself).
+_HELD_ACTIONS = {
+    "off_action": (TOGGLE_OFF, "turning the toggle off runs the key's press instead"),
+    "hold_action": (HOLD, "a long press runs the key's press instead"),
+}
+
+
 def _press_setting_problems(press, path):
     """What a key's first press action carries for the key itself."""
-    problems = _mode_problems(press.get("mode"), path)
-    problems += _timing_problems(press, path)
-    for field in ("off_action", "hold_action"):
-        if press.get(field) is not None:
-            problems += _action_problems(press[field], f"{path}.{field}")
-    return problems
+    return _mode_problems(press.get("mode"), path) + _timing_problems(press, path)
+
+
+def _held_problems(value, field, path):
+    """The ``off_action`` or ``hold_action`` a press runs (key_press.held_at):
+    checked as an action when it runs itself, else, when the key sends it,
+    said to run the press."""
+    at = held_at(value, field)
+    if at is None:
+        return []
+    held = (value[at] if isinstance(value, list) else value)[field]
+    path = f"{path}[{at}].{field}"
+    if runs_itself(held):
+        return _action_problems(held, path)
+    interaction, fallback = _HELD_ACTIONS[field]
+    if not sends({"press": value}, interaction):
+        return []
+    shape = "is empty" if held in (None, {}) else "is not an action"
+    return [f"{path} {shape}, so {fallback}."]
 
 
 def _later_mode_problems(value, at, path):
@@ -339,6 +361,8 @@ def _press_problems(value, path):
         )
     first = value[at] if isinstance(value, list) else value
     problems += _press_setting_problems(first, f"{path}[{at}]")
+    for field in _HELD_ACTIONS:
+        problems += _held_problems(value, field, path)
     if isinstance(value, list):
         problems += _later_mode_problems(value, at, path)
     return problems
@@ -366,20 +390,20 @@ def _bindings_problems(bindings, path):
     return problems
 
 
-def _page_problems(page, path, paged):
-    """A key's ``page``, read only on the paged list (not global_buttons)."""
-    if not paged or page is None:
+def _page_problems(btn, path, paged):
+    """A key's ``page``, read only on the paged list (not global_buttons), as
+    the deck reads it (key_entries.entry_page: 0 when it is left out)."""
+    if not paged or entry_page(btn) is not None:
         return []
-    if _is_slot_number(page):
-        return []
-    return [f"{path}: page {_shown(page)} is not a page number (0 or more), so the key never shows."]
+    page = _shown(btn.get("page"))
+    return [f"{path}: page {page} is not a page number (0 or more), so the key never shows."]
 
 
 def _button_problems(btn, path, paged):
     if not isinstance(btn, dict):
         return [f"{path} is not an object, so it is on no key."]
     problems = _slot_problems(btn.get("index"), path, "key")
-    problems += _page_problems(btn.get("page"), path, paged)
+    problems += _page_problems(btn, path, paged)
     problems += _source_problems(
         btn, path, "the deck stops updating its keys", ("label_source", "value_source"),
     )
@@ -452,7 +476,7 @@ def _zone_problems(zone, path):
 
 def _touchscreen_problems(ts, path):
     if not isinstance(ts, dict):
-        return [f"{path} is not an object, so the touch strip shows the clock."]
+        return [f"{path} is not an object, so it is ignored."]
     problems = []
     idle = ts.get("idle")
     if idle is not None and idle not in IDLE_MODES:
@@ -623,6 +647,17 @@ def _virtual_deck_problems(item, path, seen):
     return []
 
 
+def _port_problems(port, item, path):
+    """Why the deck is not added at the port an entry names
+    (declared_decks.network_endpoint, usable_port)."""
+    written = _shown(item.get("port"))
+    if port is None:
+        return [f"{path}: port {written} is not a number, so no deck is added for it."]
+    if not usable_port(port):
+        return [f"{path}: port {written} is not between 1 and 65535, so no deck is added for it."]
+    return []
+
+
 def _network_deck_problems(item, path, seen):
     if not isinstance(item, dict):
         return [f"{path} is not an object, so no deck is added for it."]
@@ -630,10 +665,7 @@ def _network_deck_problems(item, path, seen):
     problems = []
     if not host:
         problems.append(f"{path} has no host, so no deck is added for it.")
-    if port is None:
-        problems.append(
-            f"{path}: port {_shown(item.get('port'))} is not a number, so no deck is added for it."
-        )
+    problems += _port_problems(port, item, path)
     key = endpoint_key(host, port)
     if key is None:
         return problems

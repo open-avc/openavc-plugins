@@ -4088,11 +4088,11 @@ def _configurator_config():
 def test_validate_config_has_nothing_to_say_about_what_the_view_writes():
     assert StreamDeckPlugin.validate_config(_configurator_config()) == []
     assert StreamDeckPlugin.validate_config({}) == []
-    # Anything typed into the view's number boxes saves, whatever the deck
-    # makes of it: the view re-sends the whole config on every edit.
+    # Anything typed into the view's zone boxes saves, whatever the deck
+    # makes of it: the view re-sends the whole config on every edit. (Its
+    # network port box takes only a port from 1 to 65535.)
     typed = _configurator_config()
     typed["touchscreen"]["zones"][0].update({"x": -40, "w": 0})
-    typed["network_decks"][0]["port"] = 70000
     assert StreamDeckPlugin.validate_config(typed) == []
 
 
@@ -4344,7 +4344,15 @@ _EXACT = [
          'network_decks[1] repeats 192.0.2.20:5343, so no second deck is added.',
      ]),
     ('network deck port 0 then a repeat', _set(["network_decks"], [{"host": "h", "port": 0}, {"host": "h", "port": 0}, {"host": "h", "port": 70000}]),
-     []),
+     [
+         'network_decks[0]: port 0 is not between 1 and 65535, so no deck is added for it.',
+         'network_decks[1]: port 0 is not between 1 and 65535, so no deck is added for it.',
+         'network_decks[2]: port 70000 is not between 1 and 65535, so no deck is added for it.',
+     ]),
+    ('network deck port infinite', _set(["network_decks", 0, "port"], float("inf")),
+     [
+         'network_decks[0]: port Infinity is not a number, so no deck is added for it.',
+     ]),
     ('network deck port a list', _set(["network_decks", 0, "port"], [5343]),
      [
          'network_decks[0]: port list is not a number, so no deck is added for it.',
@@ -4373,9 +4381,13 @@ _EXACT = [
      [
          'buttons[6] is not an object, so it is on no key.',
      ]),
+    # The deck finds a key whose index equals the key's number, as true
+    # equals 1.
     ('button index a bool', _set(["buttons", 0, "index"], True),
+     []),
+    ('button page null', _set(["buttons", 0, "page"], None),
      [
-         'buttons[0]: index true is not a key number (0 or more), so it is on no key.',
+         'buttons[0]: page null is not a page number (0 or more), so the key never shows.',
      ]),
     ('button index a fraction', _set(["buttons", 0, "index"], 1.5),
      [
@@ -4488,9 +4500,24 @@ _EXACT = [
      [
          'buttons[1].bindings.press[0].off_action: action "x" is not one a deck runs (macro, device.command, state.set, navigate), so it does nothing.',
      ]),
-    ('off_action not an object', _set(["buttons", 1, "bindings", "press", 0, "off_action"], "macro"),
+    # buttons[1] is a toggle with no toggle_value, which never turns off.
+    ('off_action not an object, never sent', _set(["buttons", 1, "bindings", "press", 0, "off_action"], "macro"),
+     []),
+    ('off_action not an object', _set(["buttons", 1, "bindings", "press", 0], {
+        "action": "macro", "macro": "on", "mode": "toggle", "toggle_key": "var.on",
+        "toggle_value": True, "off_action": "macro"}),
      [
-         'buttons[1].bindings.press[0].off_action is not an action, so it does nothing.',
+         "buttons[1].bindings.press[0].off_action is not an action, so turning the toggle off runs the key's press instead.",
+     ]),
+    ('off_action empty', _set(["buttons", 1, "bindings", "press", 0], {
+        "action": "macro", "macro": "on", "mode": "toggle", "toggle_key": "var.on",
+        "toggle_value": True, "off_action": {}}),
+     [
+         "buttons[1].bindings.press[0].off_action is empty, so turning the toggle off runs the key's press instead.",
+     ]),
+    ('hold_action null', _set(["buttons", 3, "bindings", "press", 0, "hold_action"], None),
+     [
+         "buttons[3].bindings.press[0].hold_action is empty, so a long press runs the key's press instead.",
      ]),
     ('hold_action navigate word', _set(["buttons", 3, "bindings", "press", 0, "hold_action", "page"], "home"),
      [
@@ -4515,12 +4542,16 @@ _EXACT = [
      ]),
     ('visible_when all none', _set(["buttons", 0, "bindings", "visible_when"], {"all": None, "key": "var.on"}),
      []),
-    ('visible_when nested child bad', _set(["buttons", 0, "bindings", "visible_when"], {"any": [{"key": 3}, "x", {"operator": 4}]}),
+    ('visible_when nested child bad', _set(["buttons", 0, "bindings", "visible_when"], {"any": [{"key": 3}, "x", {"key": "var.on", "operator": 4}]}),
      [
          'buttons[0].bindings.visible_when.any[0].key is not a state key, so the key stays hidden.',
          'buttons[0].bindings.visible_when.any[1] is not a condition object, so the key stays hidden.',
          'buttons[0].bindings.visible_when.any[2]: operator 4 is not one the deck knows (eq, ne, gt, lt, gte, lte, truthy, falsy), so the key stays hidden.',
      ]),
+    # A condition with no key of its own is never compared, so its operator
+    # is never read.
+    ('visible_when operator with no key', _set(["buttons", 0, "bindings", "visible_when"], {"operator": 4, "any": [{"key": "var.on"}]}),
+     []),
     ('visible_when operator alias', _set(["buttons", 0, "bindings", "visible_when"], {"key": "var.on", "operator": ">="}),
      []),
     ('visible_when operator not text', _set(["buttons", 0, "bindings", "visible_when"], {"key": "var.on", "operator": ["eq"]}),
@@ -4607,7 +4638,7 @@ _EXACT = [
      ]),
     ('idle_dim delay nan', _set(["idle_dim", "after_seconds"], "nan"),
      [
-         'idle_dim.after_seconds "nan" is not above 0, so the deck never dims.',
+         'idle_dim.after_seconds "nan" is not a number, so the deck never dims.',
      ]),
     ('idle_dim delay a fraction as text', _set(["idle_dim", "after_seconds"], "0.5"),
      []),
@@ -4691,7 +4722,7 @@ _EXACT = [
      []),
     ('touchscreen not an object', _set(["touchscreen"], "clock"),
      [
-         'touchscreen is not an object, so the touch strip shows the clock.',
+         'touchscreen is not an object, so it is ignored.',
      ]),
     ('touchscreen none is fine', _set(["touchscreen"], None),
      []),
@@ -4788,7 +4819,7 @@ _EXACT = [
      [
          'decks.ABC123.buttons is not a list, so it is ignored.',
          'decks.ABC123.dials[0]: index "a" is not a dial number (0 or more), so it is on no dial.',
-         'decks.ABC123.touchscreen is not an object, so the touch strip shows the clock.',
+         'decks.ABC123.touchscreen is not an object, so it is ignored.',
          'decks.ABC123.info_strip is not an object, so the screen shows the clock.',
          'decks.ABC123.idle_dim is not an object, so the deck never dims.',
          'decks.ABC123.page_names is not an object, so it is ignored.',

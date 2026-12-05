@@ -5,7 +5,10 @@ A key's entry comes from two lists in the deck's config view: ``buttons``
 key, the same on every page). A locked key reserves its index deck-wide: a
 ``buttons`` entry at that index never renders, fires or is watched while the
 lock exists. Everything here is that one rule, so the key lookup, the state a
-deck watches and the keys a state change redraws cannot disagree about it.
+deck watches and the keys a state change redraws cannot disagree about it. An
+entry's ``index`` and ``page`` are read as ``slot_number`` reads them, by
+every lookup here and in dials.py, by the macro marks (watch_keys.py), by
+the macro references (references.py) and by the config check.
 
 A binding (``press``, a dial's ``cw``, a zone's ``touch``...) is stored as a
 list of actions, or as a single action object; ``action_list`` reads either.
@@ -17,9 +20,10 @@ adjust or a zone fader may write; the plugin writes through it and the config
 check reports a key it refuses. What a key's press runs, its toggle's
 ``off_action`` and its tap-hold's ``hold_action`` included, which of its
 actions is the first (the one that carries the key's mode), and which macros
-light the key, is key_press.py's. The page walk (pages.py) and the config check
-read any object in an ``off_action`` or a ``hold_action``, an empty one
-included, on any action of the press.
+light the key, is key_press.py's. The page walk (pages.py) reads any object in
+an ``off_action`` or a ``hold_action``, an empty one included, on any action
+of the press; the config check reads the one a press runs
+(``key_press.held_at``).
 """
 
 # The action types a deck runs, in the order the config check lists them.
@@ -52,6 +56,30 @@ def press_actions(bindings):
     return action_list(bindings.get("press"))
 
 
+def slot_number(value):
+    """The key, dial or page an entry's ``index`` or ``page`` puts it on: a
+    whole number, 0 or more, as the number it is equal to (``true`` is 1,
+    ``false`` 0, ``2.0`` is 2); None for anything else, which puts the entry
+    on none. Every lookup of a key, a dial and a key's page reads it here, and
+    so does the config check."""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    if isinstance(value, int):
+        return int(value) if value >= 0 else None
+    return None
+
+
+def entry_index(entry):
+    """The key or dial an entry is on (``slot_number`` of its ``index``)."""
+    return slot_number(entry.get("index"))
+
+
+def entry_page(entry):
+    """The page a ``buttons`` entry is on (``slot_number`` of its ``page``,
+    0 when it is left out)."""
+    return slot_number(entry.get("page", 0))
+
+
 def global_buttons(cfg):
     """The locked keys: ``global_buttons`` entries that are objects."""
     return objects(cfg.get("global_buttons", [])) if isinstance(cfg, dict) else []
@@ -59,33 +87,33 @@ def global_buttons(cfg):
 
 def locked_indexes(cfg):
     """Key indexes a locked key reserves on every page."""
-    return {b.get("index") for b in global_buttons(cfg) if b.get("index") is not None}
+    return {entry_index(b) for b in global_buttons(cfg)} - {None}
 
 
 def page_buttons(cfg):
     """``buttons`` entries on any page that a locked key does not shadow."""
     locked = locked_indexes(cfg)
-    return [b for b in objects(cfg.get("buttons", [])) if b.get("index") not in locked]
+    return [b for b in objects(cfg.get("buttons", [])) if entry_index(b) not in locked]
 
 
 def entries_on_page(cfg, page):
     """Every entry live on ``page``: the locked keys first, then that page's
     unshadowed ``buttons`` entries, in config order."""
     return global_buttons(cfg) + [
-        b for b in page_buttons(cfg) if b.get("page", 0) == page
+        b for b in page_buttons(cfg) if entry_page(b) == page
     ]
 
 
 def assignment_for(cfg, page, key_index):
     """The entry a key runs on a page: its locked entry, else the ``buttons``
     entry placed on that page at that index, else None."""
-    locked = next((b for b in global_buttons(cfg) if b.get("index") == key_index), None)
+    locked = next((b for b in global_buttons(cfg) if entry_index(b) == key_index), None)
     if locked is not None:
         return locked
     return next(
         (
             b for b in objects(cfg.get("buttons", []))
-            if b.get("index") == key_index and b.get("page", 0) == page
+            if entry_index(b) == key_index and entry_page(b) == page
         ),
         None,
     )

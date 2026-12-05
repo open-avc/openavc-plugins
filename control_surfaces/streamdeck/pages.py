@@ -2,24 +2,26 @@
 
 Pages exist by being used: a deck has 1 + the highest page its config view
 refers to, and always at least one. A page is referred to by a key's
-placement (``page``, 0 when absent), an ``auto_page`` rule, a
+placement (``page``, 0 when absent, read as the key lookup reads it:
+key_entries.entry_page), an ``auto_page`` rule, a
 ``page_names`` key, and the page a navigate action names: in a key's press,
 that press's ``off_action`` or ``hold_action``, a locked key's press, a
 dial's ``cw``, ``ccw`` or ``press``, or a strip zone's ``touch`` or
 ``long_touch``. A dial's other gestures are not read, so a navigate there to
 a page nothing else uses lands on the last page.
 
-A page is whatever Python's ``int()`` makes of a value, so ``2.7`` is page
-2 and ``true`` page 1; a value ``int()`` refuses names no page, and an
-infinite number raises. The deck's navigate, a page key's highlight, the
+Any other page is whatever Python's ``int()`` makes of a value, so ``2.7``
+is page 2 and ``true`` page 1; a value ``int()`` refuses names no page, an
+infinite number included. The deck's navigate, a page key's highlight, the
 auto_page rules, the set_page action and the config check all read a page
-here, so the check never reports a page the deck goes to. OpenAVC's Stream Deck view counts
-pages with its own copy of this rule to preview them, reading only whole
-numbers, so the two can differ on a page such as 2.7.
+here, so the check never reports a page the deck goes to. OpenAVC's Stream
+Deck view counts pages with its own copy of this rule to preview them,
+reading only whole numbers, so the two can differ on a navigate to a page
+such as 2.7.
 """
 
 from .dials import ZONE_ACTIONS
-from .key_entries import action_list, global_buttons, objects, press_actions
+from .key_entries import action_list, entry_page, global_buttons, objects, press_actions
 from .key_press import press_entry
 
 NEXT_PAGE = "__next_page__"
@@ -33,10 +35,10 @@ _NESTED_FIELDS = ("off_action", "hold_action")
 
 def page_number(value):
     """The page ``value`` names: ``int()`` of it, None when ``int()``
-    refuses it."""
+    refuses it (an infinite number too)."""
     try:
         return int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -95,9 +97,10 @@ def navigate_targets(cfg):
 
 
 def pages_referred_to(cfg):
-    """Every page a deck's config view refers to, as written."""
+    """Every page a deck's config view refers to: a key's as the key lookup
+    reads it (None when the key is on no page), the rest as written."""
     for entry in objects(cfg.get("buttons", [])):
-        yield entry.get("page", 0)
+        yield entry_page(entry)
     for rule in objects(cfg.get("auto_page", [])):
         yield rule.get("page")
     names = cfg.get("page_names", {})

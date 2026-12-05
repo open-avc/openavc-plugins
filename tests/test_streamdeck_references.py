@@ -112,13 +112,21 @@ def test_a_deck_with_its_own_layout_is_named():
     assert _places(config) == ["Page 1, Key 1", "Lectern: Page 1, Key 2", "BX34: Dial 1"]
 
 
-@pytest.mark.parametrize("index", [None, -1, 1.5, True, "2"], ids=repr)
+@pytest.mark.parametrize("index", [None, -1, 1.5, "2", [1], float("nan")], ids=repr)
 def test_a_key_or_dial_on_no_slot_runs_nothing(index):
     config = {
         "buttons": [{"index": index, "bindings": {"press": _macro("lights_on")}}],
         "dials": [{"index": index, "press": _macro("lights_on")}],
     }
     assert _places(config) == []
+
+
+def test_a_key_or_dial_is_placed_where_the_deck_shows_it_for_a_number_written_another_way():
+    config = {
+        "buttons": [{"index": True, "page": 2.0, "bindings": {"press": _macro("lights_on")}}],
+        "dials": [{"index": 1.0, "press": _macro("lights_on")}],
+    }
+    assert _places(config) == ["Page 3, Key 2", "Dial 2"]
 
 
 @pytest.mark.parametrize("page", [None, -1, 1.5, "1"], ids=repr)

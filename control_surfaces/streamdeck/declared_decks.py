@@ -77,7 +77,7 @@ def _endpoint(item, bad_port):
     host = str(item.get("host", "")).strip()
     try:
         port = int(item.get("port", NET_DEFAULT_PORT))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         port = bad_port
     return host, port
 
@@ -85,18 +85,21 @@ def _endpoint(item, bad_port):
 def network_endpoint(item):
     """The ``(host, port)`` a ``network_decks`` entry names: the host with the
     spaces around it trimmed, and the port as a whole number (NET_DEFAULT_PORT
-    when it is left out), or None when it is not one."""
+    when it is left out), or None when it is not one (an infinite number
+    included)."""
     return _endpoint(item, None)
 
 
-def _usable_port(port):
+def usable_port(port):
+    """True for a port the plugin connects to: a whole number from 1 to
+    65535 (``network_endpoint``'s)."""
     return port is not None and 0 < port < 65536
 
 
 def endpoint_key(host, port):
     """``"host:port"``, the address a deck is known by, for an endpoint the
     plugin connects to; None for one it skips (no host, or no port in 1-65535)."""
-    if host and _usable_port(port):
+    if host and usable_port(port):
         return f"{host}:{port}"
     return None
 

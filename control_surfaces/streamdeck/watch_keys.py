@@ -35,6 +35,8 @@ from .conditions import condition_state_keys
 from .dials import declared_zones, live_adjust
 from .key_entries import (
     entries_on_page,
+    entry_index,
+    entry_page,
     global_buttons,
     objects,
     page_buttons,
@@ -114,7 +116,7 @@ def keys_watching(cfg, page, key):
     caller redraws the one ahead of it."""
     for btn in entries_on_page(cfg, page):
         if button_watches_key(btn, key):
-            key_index = btn.get("index")
+            key_index = entry_index(btn)
             if key_index is not None:
                 yield key_index
 
@@ -148,23 +150,23 @@ def _info_keys(info_items):
     return keys
 
 
-def _entry_macros(btn):
-    """The macros a key entry's press runs (key_press.macros_run); none for
-    an entry with no index (it has no key to light)."""
-    if btn.get("index") is None:
-        return []
-    return macros_run(btn.get("bindings", {}))
+def _placed_keys(cfg):
+    """Each key entry that is on a key, as ``(entry, page, index)``: a
+    ``buttons`` entry on its page, a locked one on page None (every page).
+    An entry on no key or no page (key_entries.slot_number) is left out."""
+    placed = [(btn, entry_page(btn), entry_index(btn)) for btn in page_buttons(cfg)]
+    placed = [(btn, page, index) for btn, page, index in placed if page is not None]
+    placed += [(btn, None, entry_index(btn)) for btn in global_buttons(cfg)]
+    return [(btn, page, index) for btn, page, index in placed if index is not None]
 
 
 def macro_keys(cfg):
     """Each macro a key's press runs, mapped to the ``(page, index)`` keys
     that show its run."""
-    entries = [(btn, btn.get("page", 0)) for btn in page_buttons(cfg)]
-    entries += [(btn, None) for btn in global_buttons(cfg)]
     marks = {}
-    for btn, page in entries:
-        for macro in _entry_macros(btn):
-            marks.setdefault(macro, set()).add((page, btn["index"]))
+    for btn, page, index in _placed_keys(cfg):
+        for macro in macros_run(btn.get("bindings", {})):
+            marks.setdefault(macro, set()).add((page, index))
     return marks
 
 

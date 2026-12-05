@@ -25,7 +25,7 @@ Two rules worth knowing before changing this:
 """
 
 from .conditions import coerce_numeric
-from .key_entries import action_list, objects
+from .key_entries import action_list, entry_index, objects
 from .press_timing import press_seconds
 
 #: The gestures a dial entry runs actions on: its push and long push, its
@@ -49,8 +49,9 @@ _SHOWN_ADJUSTS = ("adjust", "pressed_adjust")
 
 
 def dial_entry(cfg, index):
-    """The ``dials`` entry for a dial index, or None."""
-    return next((d for d in objects(cfg.get("dials", [])) if d.get("index") == index), None)
+    """The ``dials`` entry for a dial index, or None; an entry's own index
+    is read as a key's is (key_entries.slot_number)."""
+    return next((d for d in objects(cfg.get("dials", [])) if entry_index(d) == index), None)
 
 
 def live_adjust(value):

@@ -342,7 +342,7 @@ async def test_idle_dim_lowers_a_deck_once_it_has_waited_the_delay(clock, after,
 
 
 # Idle dims a deck never acts on: missing, not an object, a part missing or
-# not a number, or a delay that is not above 0 ("nan" is not).
+# not a number ("nan" and "inf" are not), or a delay that is not above 0.
 _NEVER_DIMS = [
     "x", [10, 5], 7,
     {"level": 5},
@@ -357,6 +357,10 @@ _NEVER_DIMS = [
     {"after_seconds": "nan", "level": 5},
     {"after_seconds": float("nan"), "level": 5},
     {"after_seconds": False, "level": 5},
+    {"after_seconds": 10, "level": "nan"},
+    {"after_seconds": 10, "level": "inf"},
+    {"after_seconds": 10, "level": float("nan")},
+    {"after_seconds": 10, "level": float("-inf")},
 ]
 
 
@@ -391,18 +395,6 @@ async def test_a_dimmed_deck_is_not_dimmed_again(clock):
     assert deck.levels == [] and session.idle_dimmed is True
 
 
-@pytest.mark.asyncio
-async def test_a_level_that_reads_as_nan_raises_once_the_deck_is_marked_dimmed(clock):
-    plugin, _state, _logs = _plugin({"idle_dim": {"after_seconds": 10, "level": "nan"}})
-    deck = _Deck()
-    session = _session(plugin, deck)
-    session.last_input = clock.now - 9
-    await plugin._check_idle_dim(session)
-    assert session.idle_dimmed is False
-    session.last_input = clock.now - 11
-    with pytest.raises(ValueError):
-        await plugin._check_idle_dim(session)
-    assert session.idle_dimmed is True and deck.levels == []
 
 
 @pytest.mark.asyncio

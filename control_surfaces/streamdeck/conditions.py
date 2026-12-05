@@ -48,7 +48,8 @@ not arrived (``NOT_ARRIVED``), and that key is one the condition reads
 rule.
 
 Also here: ``coerce_numeric``, the reading of a number a deck's settings
-hold (a level, a page, a dial's step), which a reading is not read by.
+hold (a level, a dial's step, a fader's bounds), which a reading is not read
+by.
 """
 
 import math
@@ -93,17 +94,22 @@ _NUMBER_TEXT = re.compile(r"^[+-]?(\d+(?:\.\d*)?|\.\d+)([eE][+-]?\d+)?$")
 
 
 def coerce_numeric(value):
-    """A number, or text that reads as one, as a number; anything else None.
-    How a deck's settings read a number; a condition reads one as
-    ``as_number`` does."""
+    """A number, or text that reads as one, as a finite number; anything
+    else None, "nan" and "inf" included. How a deck's settings read a number,
+    and the config check with them; a condition reads one as ``as_number``
+    does."""
     if isinstance(value, (int, float)):
-        return value
-    if isinstance(value, str):
+        number = value
+    elif isinstance(value, str):
         try:
-            return float(value)
-        except (ValueError, TypeError):
+            number = float(value)
+        except ValueError:
             return None
-    return None
+    else:
+        return None
+    if isinstance(number, float) and not math.isfinite(number):
+        return None
+    return number
 
 
 def as_number(value):
@@ -381,12 +387,19 @@ def _group_conditions(group):
     return [child for child in group if isinstance(child, dict)]
 
 
+def reads_operator(cond):
+    """True when judging a condition object compares its own key, the only
+    time its ``operator`` is read: it names one (anything but nothing,
+    empty, 0 or false). The config check asks this too."""
+    return bool(cond.get("key"))
+
+
 async def _key_holds(cond, state_get, log, mode):
     """Whether a condition's own key compares as it says. No key is false; an
     operator nobody knows is false and goes to ``log`` at debug."""
-    key = cond.get("key")
-    if not key:
+    if not reads_operator(cond):
         return False
+    key = cond.get("key")
     actual = await state_get(key)
     target = await read_value(cond.get("value"), state_get)
     try:
