@@ -25,6 +25,7 @@ import json
 from .brightness import DEFAULT_LEVEL
 from .conditions import KNOWN_OPERATORS, coerce_numeric
 from .declared_decks import endpoint_key, network_endpoint, virtual_serial
+from .dials import DIAL_ACTIONS, ZONE_ACTIONS
 from .key_entries import ACTION_KINDS, unwrap_binding, write_door
 from .key_press import KEY_MODES
 from .pages import NEXT_PAGE, PREV_PAGE, page_number
@@ -33,10 +34,6 @@ from .screens import IDLE_MODES
 from .virtual_deck import VIRTUAL_MODELS
 
 _LAYOUT_LISTS = ("buttons", "global_buttons", "auto_page", "dials", "auto_brightness")
-_DIAL_ACTIONS = (
-    "press", "long_press", "cw", "ccw", "pressed_cw", "pressed_ccw",
-    "touch", "long_touch",
-)
 _PAGE_WORDS = (None, "", NEXT_PAGE, PREV_PAGE)
 _SOURCE_FIELDS = ("label_source", "value_source", "key")
 
@@ -384,7 +381,7 @@ def _dial_problems(dial, path):
     if not isinstance(dial, dict):
         return [f"{path} is not an object, so it is on no dial."]
     problems = _slot_problems(dial.get("index"), path, "dial")
-    for field in _DIAL_ACTIONS:
+    for field in DIAL_ACTIONS:
         problems += _action_list_problems(dial.get(field), f"{path}.{field}")
     for field in ("adjust", "pressed_adjust"):
         problems += _adjust_problems(dial.get(field), f"{path}.{field}")
@@ -404,7 +401,7 @@ def _zone_problems(zone, path):
     if not isinstance(zone, dict):
         return [f"{path} is not an object, so it is skipped."]
     problems = _zone_position_problems(zone, path)
-    for field in ("touch", "long_touch"):
+    for field in ZONE_ACTIONS:
         problems += _action_list_problems(zone.get(field), f"{path}.{field}")
     problems += _adjust_problems(zone.get("drag_adjust"), f"{path}.drag_adjust")
     problems += _source_problems(zone, path, "the deck stops updating the strip")

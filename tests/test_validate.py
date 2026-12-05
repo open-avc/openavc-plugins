@@ -209,14 +209,14 @@ def test_the_rules_and_the_reader_are_openavcs_own():
 
 
 # ---------------------------------------------------------------------------
-# The validate_config hook
+# The validate_config and config_references hooks
 # ---------------------------------------------------------------------------
 
 
 def _hook(src, class_name="C"):
     import ast
     result = v.ValidationResult(Path("x"))
-    v.validate_config_hook(ast.parse(src), class_name, "acme_plugin.py", result)
+    v.validate_class_hooks(ast.parse(src), class_name, "acme_plugin.py", result)
     return result.errors, result.warnings
 
 
@@ -244,6 +244,35 @@ def test_validate_config_hook(decorator, body_prefix, expected):
         "        return []\n"
     )
     assert _hook(src) == (expected, [])
+
+
+def test_the_config_references_hook_is_held_to_the_same_shape():
+    src = (
+        "class C:\n"
+        "    PLUGIN_INFO = {'id': 'acme'}\n"
+        "    @classmethod\n"
+        "    def config_references(cls, config):\n"
+        "        return []\n"
+    )
+    assert _hook(src) == ([], [])
+    src = (
+        "class C:\n"
+        "    PLUGIN_INFO = {'id': 'acme'}\n"
+        "    def config_references(self, config):\n"
+        "        return []\n"
+        "    @staticmethod\n"
+        "    async def config_references(config):\n"
+        "        return []\n"
+        "    def validate_config(self, config):\n"
+        "        return []\n"
+    )
+    assert _hook(src) == ([
+        _INSTANCE_HOOK,
+        "acme_plugin.py: config_references must be a @classmethod or "
+        "@staticmethod -- OpenAVC calls it on the class, which may not be running",
+        "acme_plugin.py: config_references must not be async -- "
+        "OpenAVC calls it synchronously before deleting a macro",
+    ], [])
 
 
 def test_validate_config_hook_reads_only_the_plugin_class():

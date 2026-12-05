@@ -110,6 +110,7 @@ from .net_deck import NET_DEFAULT_PORT, NET_MDNS_SERVICE, DockLink, classify_net
 from .pages import key_target_page, page_count, page_number, page_step
 from .press_timing import press_seconds
 from .reading_offline import reading_offline
+from .references import config_references
 from .screens import CLOCK, info_idle_mode, info_items, strip_idle_mode
 from .virtual_deck import VIRTUAL_MODELS, VirtualDeck
 from .watch_keys import DeckWatch, deck_watch, keys_watching, zone_watches_key
@@ -309,7 +310,7 @@ class StreamDeckPlugin:
     PLUGIN_INFO = {
         "id": "streamdeck",
         "name": "Elgato Stream Deck",
-        "version": "1.43.0",
+        "version": "1.44.0",
         "author": "OpenAVC",
         "description": "Use Elgato Stream Deck hardware as a physical control surface.",
         "usage": (
@@ -648,6 +649,13 @@ class StreamDeckPlugin:
         storing a config and refuses one that adds a problem; an empty list
         is a config the deck can use as written."""
         return config_problems(config)
+
+    @classmethod
+    def config_references(cls, config):
+        """Each macro a key, a dial or a touch strip zone runs, with the
+        place it sits ("Page 2, Key 5"). OpenAVC asks before a macro is
+        deleted, to list what still runs it (references.py)."""
+        return config_references(config)
 
     def __init__(self):
         self.api = None

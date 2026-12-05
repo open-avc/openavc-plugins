@@ -29,6 +29,16 @@ from .conditions import coerce_numeric
 from .key_entries import action_list, objects
 from .press_timing import press_seconds
 
+#: The gestures a dial entry runs actions on: its push and long push, its
+#: turns, its turns while held, and the touches on its zone of the strip.
+DIAL_ACTIONS = (
+    "press", "long_press", "cw", "ccw", "pressed_cw", "pressed_ccw",
+    "touch", "long_touch",
+)
+
+#: The touches a touch strip zone runs actions on.
+ZONE_ACTIONS = ("touch", "long_touch")
+
 # The fields that make a dial worth a zone under it on the strip.
 _SHOWN_FIELDS = (
     "label", "icon", "adjust", "press", "long_press",

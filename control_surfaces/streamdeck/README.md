@@ -70,6 +70,8 @@ On OpenAVC 0.37.2 and later, a config written by automation or the AI assistant 
    - **More** -- visibility conditions and the Arrange tools (copy, paste, move, swap).
 3. Use the **page tabs** above the picture to work across pages; **+** adds one.
 
+When you delete a macro in the Programmer, the delete lists each key, dial and touchscreen zone that runs it, such as "Plugin "Elgato Stream Deck": Lights, Key 5", so you can point them at another macro (OpenAVC releases after 0.41.0).
+
 ### Locked Keys
 
 Turn on **Same on every page** in a key's inspector to lock it: the key keeps that one assignment on every page, and anything page-specific at that position stays hidden until you unlock it. Locked keys carry a small pin badge in the editor. Use them for the controls that must never move — page switchers, mute-all, a help key.

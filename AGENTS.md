@@ -295,6 +295,10 @@ CONFIG_SCHEMA = {
 }
 ```
 
+### Settings that name a macro
+
+Before a macro is deleted, OpenAVC lists what still runs it, and a plugin's settings are part of that list (platform releases after 0.41.0). A `macro_ref` field with a macro chosen is listed under its label, at the top level, in a `group` (`"Connection, When Lost"`) or as a `mapping_list` column (`"Inbound, row 2, Macro"`). A field its `visible_when` hides is not listed: the settings form keeps a hidden field's value, and the plugin should act only on what the form shows. A layout no schema describes (a control surface's keys) names its macros through the optional `config_references` class method (section 6).
+
 ### Setup Dialog
 
 If a field has `required: True` and no `default` value, the IDE shows a **Setup Dialog** when the user first enables the plugin. The user must fill in required fields before the plugin can start.
@@ -813,6 +817,29 @@ class WeatherPlugin:
         if not isinstance(config.get("rules", []), list):
             problems.append("rules is not a list, so no rule runs.")
         return problems
+
+    @classmethod
+    def config_references(cls, config):
+        """Optional. Name each macro a layout no CONFIG_SCHEMA describes runs.
+
+        Before a macro is deleted, OpenAVC lists what still runs it: a
+        `macro_ref` settings field is read for you, and this names the rest
+        (a control surface's keys). Return one entry per place a macro runs:
+        {"type": "macro_ref", "value": <macro id>, "where": <the place, in
+        your plugin's own words>}. The list reads "Plugin "<name>": <where>".
+        OpenAVC calls it on the class, whether or not the plugin is running,
+        each time a macro is deleted, with a copy of the saved settings. Keep
+        it synchronous, quick and side-effect free, and name only what the
+        plugin really runs. An entry with no macro or no place is skipped; a
+        raise, or anything other than a list, names nothing and is logged.
+        Optional: older OpenAVC never calls it, so it raises no
+        `min_openavc_version`.
+        """
+        return [
+            {"type": "macro_ref", "value": rule["macro"], "where": f"Rule {i + 1}"}
+            for i, rule in enumerate(config.get("rules", []))
+            if isinstance(rule, dict) and rule.get("macro")
+        ]
 
     @classmethod
     async def on_switched_off_while_stopped(cls, config):
@@ -1725,7 +1752,7 @@ It checks:
 - `CONFIG_SCHEMA` (each field a dict, a group's `fields` included), `CONFIG_SECRETS`, `MACRO_ACTIONS`, `SCRIPT_API` and `EXTENSIONS`, as OpenAVC checks them when the plugin is enabled
 - A plugin ID that starts with a letter, a semver version, and plain dependency strings
 - `CONFIG_SCHEMA` field types, `secret` set to `True` or `False` only, and a warning for a `mapping_list` column that holds a login
-- `validate_config` is a `@classmethod` or `@staticmethod`, and not async
+- `validate_config` and `config_references` are each a `@classmethod` or `@staticmethod`, and not async
 - `start()` and `stop()` methods exist
 - `plugin.json` exists, and every field it shares with `PLUGIN_INFO` holds the same value
 - `README.md` exists

@@ -18,6 +18,7 @@ pages with its own copy of this rule to preview them, reading only whole
 numbers, so the two can differ on a page such as 2.7.
 """
 
+from .dials import ZONE_ACTIONS
 from .key_entries import action_list, global_buttons, objects, press_actions, unwrap_binding
 
 NEXT_PAGE = "__next_page__"
@@ -26,7 +27,6 @@ PREV_PAGE = "__prev_page__"
 # Where a navigate can sit: a dial's gestures and a zone's touches that are
 # read, and the actions nested inside one action.
 _DIAL_FIELDS = ("cw", "ccw", "press")
-_ZONE_FIELDS = ("touch", "long_touch")
 _NESTED_FIELDS = ("off_action", "hold_action")
 
 
@@ -80,7 +80,7 @@ def _bindings(cfg):
     lists = [press_actions(entry.get("bindings", {})) for entry in entries]
     dials = objects(cfg.get("dials", []))
     lists += [action_list(dial.get(field)) for dial in dials for field in _DIAL_FIELDS]
-    lists += [action_list(zone.get(field)) for zone in _zones(cfg) for field in _ZONE_FIELDS]
+    lists += [action_list(zone.get(field)) for zone in _zones(cfg) for field in ZONE_ACTIONS]
     return lists
 
 

@@ -99,14 +99,21 @@ def runs(bindings, interaction):
     return [held] if isinstance(held, dict) and held else actions
 
 
+def macro_named(action):
+    """The macro an action runs: a macro action naming its macro as text (a
+    number names none); None for any other action."""
+    macro = action.get("macro")
+    return macro if action.get("action") == "macro" and isinstance(macro, str) and macro else None
+
+
 def macros_run(bindings):
     """The macros a press of a key runs, in order: what its press, its Off
     and its Long Press run, each only when the key's mode sends it, each a
     macro action naming its macro as text (a number names none)."""
     return [
-        action["macro"]
+        macro
         for interaction in (PRESS, TOGGLE_OFF, HOLD)
         if sends(bindings, interaction)
         for action in runs(bindings, interaction)
-        if action.get("action") == "macro" and isinstance(action.get("macro"), str) and action["macro"]
+        if (macro := macro_named(action)) is not None
     ]

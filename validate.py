@@ -28,7 +28,7 @@ class imported.
 Checked here and not by OpenAVC when it starts a plugin: an id that starts
 with a letter, a semver version, safe dependency strings, the platform ids listed, the
 CONFIG_SCHEMA field types the Programmer's settings form draws, the
-validate_config hook, what the module's text shows, and the repository's own
+validate_config and config_references hooks, what the module's text shows, and the repository's own
 layout (plugin.json, README, category folder, index.json).
 
 PLUGIN_INFO, plugin.json and the plugin's index.json entry say the same things
@@ -298,28 +298,37 @@ _TYPE_CHECKS = {
 }
 
 
-def validate_config_hook(tree, class_name, file_name, result):
-    """The optional ``validate_config`` on the plugin's class is called on
-    the class (which may not be running) before its config is saved,
+#: The optional methods OpenAVC calls on a plugin's class, synchronously, and
+#: when it calls each.
+CLASS_HOOKS = {
+    "validate_config": "before saving a config",
+    "config_references": "before deleting a macro",
+}
+
+
+def validate_class_hooks(tree, class_name, file_name, result):
+    """The optional ``validate_config`` and ``config_references`` on the
+    plugin's class are called on the class (which may not be running),
     synchronously. An instance method or an async one is never asked, which
-    reads as a check that passes everything."""
-    for hook in _config_hooks(tree, class_name):
-        decorators = {d.id for d in hook.decorator_list if isinstance(d, ast.Name)}
-        if isinstance(hook, ast.AsyncFunctionDef):
-            result.error(f"{file_name}: validate_config must not be async -- "
-                         "OpenAVC calls it synchronously before saving a config")
-        elif not decorators & {"classmethod", "staticmethod"}:
-            result.error(f"{file_name}: validate_config must be a @classmethod or "
-                         "@staticmethod -- OpenAVC calls it on the class, which may not be running")
+    reads as a check that passes everything, or a layout that names nothing."""
+    for name, when in CLASS_HOOKS.items():
+        for hook in _class_hooks(tree, class_name, name):
+            decorators = {d.id for d in hook.decorator_list if isinstance(d, ast.Name)}
+            if isinstance(hook, ast.AsyncFunctionDef):
+                result.error(f"{file_name}: {name} must not be async -- "
+                             f"OpenAVC calls it synchronously {when}")
+            elif not decorators & {"classmethod", "staticmethod"}:
+                result.error(f"{file_name}: {name} must be a @classmethod or "
+                             "@staticmethod -- OpenAVC calls it on the class, which may not be running")
 
 
-def _config_hooks(tree, class_name):
-    """Each ``validate_config`` defined in the body of the top-level class
+def _class_hooks(tree, class_name, name):
+    """Each method called ``name`` defined in the body of the top-level class
     named `class_name` (the last of that name, as the module holds it)."""
     classes = [node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == class_name]
     if not classes:
         return []
-    return [item for item in classes[-1].body if _defines(item, "validate_config")]
+    return [item for item in classes[-1].body if _defines(item, name)]
 
 
 def _defines(statement, name):
@@ -353,7 +362,7 @@ def validate_plugin_dir(plugin_path, result):
     _check_folder_name(declared.info, plugin_path, result)
     _check_habits(content, file_name, result)
     validate_config_schema(declared.config_schema, result)
-    validate_config_hook(ast.parse(content), declared.class_name, file_name, result)
+    validate_class_hooks(ast.parse(content), declared.class_name, file_name, result)
     _check_plugin_json(plugin_path, declared.info, result)
     _check_readme(plugin_path, result)
     _check_category_folder(plugin_path, declared.info, result)
