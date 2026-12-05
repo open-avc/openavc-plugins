@@ -22,7 +22,9 @@ Run from the openavc-plugins root: pytest tests/test_streamdeck_plugin.py -v
 """
 
 import itertools
+import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -4092,6 +4094,31 @@ def test_validate_config_has_nothing_to_say_about_what_the_view_writes():
     typed["network_decks"][0]["port"] = 70000
     assert StreamDeckPlugin.validate_config(typed) == []
 
+
+
+def test_a_stored_press_that_starts_with_a_non_action_keeps_saving_through_the_view():
+    """The Stream Deck view's edits of a stored key whose press starts with an
+    entry that is not an action: the entries before the first action written
+    back where they were, the first action edited in place. OpenAVC refuses
+    only a sentence a save adds, counted with list positions blanked, so none
+    of these may add one."""
+    def check(press):
+        config = _configurator_config()
+        config["buttons"][0]["bindings"]["press"] = press
+        return Counter(re.sub(r"\[\d+\]", "[]", s) for s in StreamDeckPlugin.validate_config(config))
+
+    toggle = {"action": "macro", "macro": "a", "mode": "toggle", "toggle_key": "var.on", "on_label": "On"}
+    later = {"action": "macro", "macro": "b", "mode": "tap"}
+    stored = check(["x", toggle, later])
+    edits = {
+        "a label": ["x", {**toggle, "on_label": "Muted"}, later],
+        "a mode change, which drops the later actions": [
+            "x", {"action": "macro", "macro": "a", "mode": "hold_repeat"}],
+        "a remove, which promotes the next action without its own mode": [
+            "x", {"mode": "toggle", "toggle_key": "var.on", "on_label": "On", "action": "macro", "macro": "b"}],
+    }
+    for edit, press in edits.items():
+        assert not check(press) - stored, edit
 
 def _set(path, value):
     def apply(config):
