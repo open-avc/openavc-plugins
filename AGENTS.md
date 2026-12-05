@@ -107,7 +107,7 @@ PLUGIN_INFO = {
     "min_openavc_version": "0.3.0", # Minimum compatible OpenAVC version
     "dependencies": [],             # pip packages (must be MIT-compatible)
     "native_dependencies": [],      # Platform-level SDKs (see section 11)
-    "capabilities": [],             # API permissions needed (see below)
+    "capabilities": [],             # What the plugin declares it does (see below)
     "guest_alias": "myshare",       # Top-level short route for the guest router
                                     # (requires guest_endpoints; see HTTP Endpoints)
     "usage": "...",                 # Markdown shown on the plugin's IDE page
@@ -137,7 +137,7 @@ PLUGIN_INFO = {
 
 ### Capabilities
 
-Declare only the capabilities your plugin actually uses. Each unlocks specific API methods.
+A capability is a declaration for the integrator to review before installing your plugin, not a sandbox: the plugin runs as code on the server, with the server's access. A capability gates PluginAPI methods, permits a `PLUGIN_INFO` field, or says what the plugin does itself. The Programmer lists each one your plugin declares, in words, on its card in Browse before Install and in its details after. Declare every capability your plugin uses, and only those.
 
 | Capability | What It Unlocks |
 |------------|----------------|
@@ -148,8 +148,8 @@ Declare only the capabilities your plugin actually uses. Each unlocks specific A
 | `event_subscribe` | `event_subscribe()` |
 | `macro_execute` | `macro_execute()` |
 | `device_command` | `device_command()` |
-| `network_listen` | Plugin may open network ports; also gates `mdns_browse(service_types, duration=5.0)` (LAN service discovery via the platform's mDNS listener; feature-detect with `getattr` — added in platform 0.16.0) and `PLUGIN_INFO["network_ports"]` (below) |
-| `usb_access` | Plugin may access USB devices |
+| `network_listen` | Declares that the plugin listens on network ports; gates `mdns_browse(service_types, duration=5.0)` (LAN service discovery via the platform's mDNS listener; feature-detect with `getattr` — added in platform 0.16.0) and `PLUGIN_INFO["network_ports"]` (below) |
+| `usb_access` | Declares that the plugin opens USB devices itself (nothing checks it: the plugin uses its own library) |
 | `http_endpoints` | `register_router()` — mount HTTP routes under `/api/plugins/<id>/ext/*`; also gates `proxy_to()` (outbound requests) and `viewer_access()` (where a caller is, and what may be sent to them — added in platform 0.31.0; feature-detect with `getattr`) |
 | `guest_endpoints` | `register_guest_router()` — mount **unauthenticated** HTTP routes under `/api/plugins/<id>/guest/*`; also gates `mint_guest_token()`/`verify_guest_token()` and the PLUGIN_INFO `guest_alias` short route (added in platform 0.23.0; see HTTP Endpoints below) |
 
