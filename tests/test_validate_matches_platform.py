@@ -7,10 +7,12 @@ compares them with the platform on GitHub; the first test here compares them
 with the platform checkout these tests run beside, so a rule changed in a
 paired worktree fails here before either side lands.
 
-validate.py still keeps two copies of a platform rule that lives outside the
-vendored modules: which dependency strings the installer takes
-(``is_safe_requirement``) and which settings field holds a login
-(``is_login``). Each is compared with the platform's on the same cases.
+validate.py still keeps three copies of a platform rule that lives outside
+the vendored modules: which dependency strings the installer takes
+(``is_safe_requirement``), which settings field holds a login (``is_login``),
+and which types a settings field may declare (``VALID_CONFIG_TYPES``). Each is
+compared with the platform's: the first two on the same cases, the third with
+the platform's table of field types.
 
 The Stream Deck keeps a copy of the platform's condition rule too
 (``control_surfaces/streamdeck/conditions.py``), held here to the platform's
@@ -58,6 +60,7 @@ for path in (REPO_ROOT, REPO_ROOT / "scripts"):
 
 try:
     from openavc.core import condition_eval, plugin_wheels
+    from openavc.core.plugin_config import FIELD_TYPES
     from openavc.core.project_loader import UIElement
     from openavc.drivers import truth_words
     from openavc.drivers.spec import is_secret_setting
@@ -106,6 +109,10 @@ def test_a_dependency_is_safe_on_both_sides(req):
 ])
 def test_a_login_field_is_one_on_both_sides(name, definition):
     assert validate.is_login(name, definition) is is_secret_setting(name, definition)
+
+
+def test_a_settings_field_type_is_one_the_platform_knows():
+    assert validate.VALID_CONFIG_TYPES == set(FIELD_TYPES)
 
 
 def test_a_deck_takes_every_operator_spelling_the_platform_takes():

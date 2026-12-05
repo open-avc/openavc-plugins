@@ -57,8 +57,9 @@ if _VENDOR_ROOT not in sys.path:
 from _vendor import plugin_declarations as rules  # noqa: E402
 from _vendor.plugin_source import read_attribute, read_folder  # noqa: E402
 
-# The settings field types the Programmer's plugin settings form takes. No
-# OpenAVC table to compare with, so checked by eye.
+# The settings field types a CONFIG_SCHEMA field may declare: OpenAVC's table
+# of them (openavc/core/plugin_config.py FIELD_TYPES), which
+# tests/test_validate_matches_platform.py holds this copy to.
 VALID_CONFIG_TYPES = {
     "string", "text", "integer", "float", "boolean", "select", "color",
     "state_key", "macro_ref", "device_ref", "command_ref", "group", "mapping_list",
