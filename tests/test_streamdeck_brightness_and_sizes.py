@@ -33,6 +33,7 @@ if str(_PLUGINS_ROOT) not in sys.path:
     sys.path.insert(0, str(_PLUGINS_ROOT))
 
 from control_surfaces.streamdeck import streamdeck_plugin as sd_module  # noqa: E402
+from control_surfaces.streamdeck.brightness import idle_dim_setting  # noqa: E402
 from control_surfaces.streamdeck.conditions import DECIDE  # noqa: E402
 from control_surfaces.streamdeck.deck_profile import (  # noqa: E402
     deck_geometry,
@@ -340,26 +341,48 @@ async def test_idle_dim_lowers_a_deck_once_it_has_waited_the_delay(clock, after,
     assert session.idle_dimmed is bool(expect)
 
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize("idle_dim", [
-    None, "x", [10, 5], 7,
+# Idle dims a deck never acts on: missing, not an object, a part missing or
+# not a number, or a delay that is not above 0 ("nan" is not).
+_NEVER_DIMS = [
+    "x", [10, 5], 7,
     {"level": 5},
     {"after_seconds": 10},
     {"after_seconds": "abc", "level": 5},
     {"after_seconds": 10, "level": "abc"},
     {"after_seconds": 10, "level": None},
     {"after_seconds": [10], "level": 5},
-    # A delay that is not above 0 never dims (the config check does not
-    # say so yet; pinned as it is).
     {"after_seconds": 0, "level": 5},
     {"after_seconds": -5, "level": 5},
     {"after_seconds": "-5", "level": 5},
     {"after_seconds": "nan", "level": 5},
+    {"after_seconds": float("nan"), "level": 5},
     {"after_seconds": False, "level": 5},
-])
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("idle_dim", [None, *_NEVER_DIMS])
 async def test_idle_dim_that_cannot_say_a_delay_and_a_level_never_dims(clock, idle_dim):
     session, deck = await _dim(idle_dim, 10 ** 6)
     assert deck.levels == [] and session.idle_dimmed is False
+
+
+@pytest.mark.parametrize("idle_dim", _NEVER_DIMS)
+def test_the_config_check_speaks_for_every_idle_dim_the_deck_never_acts_on(idle_dim):
+    assert idle_dim_setting(idle_dim) is None
+    problems = StreamDeckPlugin.validate_config({"idle_dim": idle_dim})
+    assert problems and all(p.endswith("so the deck never dims.") for p in problems), problems
+
+
+@pytest.mark.parametrize("idle_dim", [
+    {"after_seconds": 300, "level": 10},
+    {"after_seconds": "0.5", "level": "0"},
+    {"after_seconds": 1, "level": 150},
+    {"after_seconds": True, "level": -3},
+])
+def test_the_config_check_has_nothing_to_say_about_an_idle_dim_the_deck_acts_on(idle_dim):
+    assert idle_dim_setting(idle_dim) is not None
+    assert StreamDeckPlugin.validate_config({"idle_dim": idle_dim}) == []
 
 
 @pytest.mark.asyncio

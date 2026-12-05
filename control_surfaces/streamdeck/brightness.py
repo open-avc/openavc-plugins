@@ -13,9 +13,10 @@ unit's ``deck_settings[serial].brightness``, then the plugin-wide
 
 ``idle_dim`` lowers a deck to its own level once no input has arrived for
 ``after_seconds``. ``idle_dim_setting`` reads the two numbers: a delay that is
-missing, not a number, or 0 or below is no setting at all, and one that reads
-as "nan" is a delay no deck ever reaches. The level is clamped only when the
-deck dims, so a level that reads as "nan" raises then and not before.
+missing, not a number, or not above 0 ("nan" is not) is no setting at all, and
+the config check asks it, so each of those gets a sentence. The level is
+clamped only when the deck dims, so a level that reads as "nan" raises then and
+not before.
 """
 
 from .conditions import coerce_numeric
@@ -68,13 +69,13 @@ def base_level(config, serial):
 def idle_dim_setting(idle_dim):
     """``(after_seconds, level)`` of an ``idle_dim`` object, each read as a
     number and the level not yet clamped; None when either does not read as a
-    number or the delay is 0 or below."""
+    number or the delay is not above 0, which "nan" is not."""
     if not isinstance(idle_dim, dict):
         return None
     after = coerce_numeric(idle_dim.get("after_seconds"))
     level = coerce_numeric(idle_dim.get("level"))
     if level is None or after is None:
         return None
-    if after <= 0:
+    if not after > 0:
         return None
     return after, level

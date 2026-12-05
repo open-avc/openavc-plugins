@@ -5,9 +5,10 @@ is wrong with it and what the deck does instead.
 
 Each rule mirrors the reader that uses the part, so the check never refuses
 a shape the deck uses; the virtual and network deck lists are read through
-the same helpers the watchdog uses (declared_decks.py), and an adjust
-through the one the dials and the strip use (dials.live_adjust). Nothing the
-Stream Deck view can save is refused either, since it re-sends the whole config on
+the same helpers the watchdog uses (declared_decks.py), an adjust through
+the one the dials and the strip use (dials.live_adjust), and the idle dim
+through the deck's own (brightness.idle_dim_setting). Nothing the Stream
+Deck view can save is refused either, since it re-sends the whole config on
 every edit: an unfinished entry (a rule with no state key yet, an action
 with no type yet), and a value typed into one of its number boxes (a zone
 position or width, a network port, a press timing), are left to the deck to
@@ -23,7 +24,7 @@ shows them to the integrator and the AI assistant repeats them.
 import functools
 import json
 
-from .brightness import DEFAULT_LEVEL
+from .brightness import DEFAULT_LEVEL, idle_dim_setting
 from .conditions import KNOWN_OPERATORS, coerce_numeric
 from .declared_decks import (
     _virtual_deck, endpoint_key, network_endpoint, virtual_model, virtual_serial,
@@ -491,12 +492,17 @@ def _info_strip_problems(cfg, path):
 
 
 def _idle_dim_problems(idle_dim, path):
+    """Why the deck never dims (brightness.idle_dim_setting): a part missing
+    or not a number, else a delay that is not above 0."""
     if not isinstance(idle_dim, dict):
         return [f"{path} is not an object, so the deck never dims."]
     problems = []
     for field in ("after_seconds", "level"):
         problems += _required_number_problems(idle_dim, path, field, "the deck never dims")
-    return problems
+    if problems or idle_dim_setting(idle_dim) is not None:
+        return problems
+    after = _shown(idle_dim.get("after_seconds"))
+    return [f"{path}.after_seconds {after} is not above 0, so the deck never dims."]
 
 
 # ──── Rules and the per-deck layout ────

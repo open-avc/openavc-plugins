@@ -4138,6 +4138,25 @@ def test_the_config_check_speaks_for_every_adjust_the_deck_reads_as_none(adjust)
     assert len(problems) == (3 if live_adjust(adjust) is None else 0), problems
 
 
+def test_a_stored_keyless_adjust_and_idle_dim_of_0_keep_saving_through_the_view():
+    """A deck saved before the check spoke of an adjust with no key or an
+    idle dim that never comes: the view re-sends both with every other edit,
+    and OpenAVC refuses only a sentence a save adds."""
+    def check(config):
+        return Counter(re.sub(r"\[\d+\]", "[]", s) for s in StreamDeckPlugin.validate_config(config))
+
+    stored_config = _configurator_config()
+    stored_config["dials"][0]["pressed_adjust"] = {"step": 1}
+    stored_config["touchscreen"]["zones"][0]["drag_adjust"] = {}
+    stored_config["idle_dim"] = {"after_seconds": 0, "level": 10}
+    stored = check(stored_config)
+    assert sum(stored.values()) == 3
+
+    edited = _configurator_config()
+    edited.update(idle_dim=stored_config["idle_dim"], touchscreen=stored_config["touchscreen"])
+    edited["dials"][0] = {**stored_config["dials"][0], "label": "Master"}
+    edited["buttons"].pop(0)
+    assert not check(edited) - stored
 
 def _set(path, value):
     def apply(config):
@@ -4572,6 +4591,28 @@ _EXACT = [
     ('idle_dim level a word', _set(["idle_dim", "level"], "low"),
      [
          'idle_dim.level "low" is not a number, so the deck never dims.',
+     ]),
+    ('idle_dim delay of 0, as an emptied number box wrote', _set(["idle_dim", "after_seconds"], 0),
+     [
+         'idle_dim.after_seconds 0 is not above 0, so the deck never dims.',
+     ]),
+    ('idle_dim delay negative', _set(["idle_dim", "after_seconds"], -5),
+     [
+         'idle_dim.after_seconds -5 is not above 0, so the deck never dims.',
+     ]),
+    ('idle_dim delay negative text', _set(["idle_dim", "after_seconds"], "-5"),
+     [
+         'idle_dim.after_seconds "-5" is not above 0, so the deck never dims.',
+     ]),
+    ('idle_dim delay nan', _set(["idle_dim", "after_seconds"], "nan"),
+     [
+         'idle_dim.after_seconds "nan" is not above 0, so the deck never dims.',
+     ]),
+    ('idle_dim delay a fraction as text', _set(["idle_dim", "after_seconds"], "0.5"),
+     []),
+    ('deck override idle_dim delay of 0', _set(["decks", "ABC123", "idle_dim"], {"after_seconds": 0, "level": 5}),
+     [
+         'decks.ABC123.idle_dim.after_seconds 0 is not above 0, so the deck never dims.',
      ]),
     ('idle_dim empty', _set(["idle_dim"], {}),
      [
