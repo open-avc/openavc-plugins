@@ -4,8 +4,8 @@
 The platform repo (github.com/open-avc/openavc) owns the rules for what a
 plugin declares: what makes PLUGIN_INFO, CONFIG_SCHEMA, CONFIG_SECRETS,
 MACRO_ACTIONS, SCRIPT_API and EXTENSIONS valid, how they are read from a
-plugin's source without importing it, and which file in a plugin's folder
-holds its class. validate.py runs the same rules from generated copies under
+plugin's source without importing it, which file in a plugin's folder
+holds its class, and what each capability a plugin declares grants. validate.py runs the same rules from generated copies under
 scripts/_vendor/, so a plugin that passes this repository's CI is one the
 platform will start: the two cannot disagree.
 
@@ -48,6 +48,11 @@ API_BASE = "https://api.github.com/repos/open-avc/openavc"
 # rewrites applied exactly once each).
 FILES: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
     (
+        "openavc/core/plugin_capabilities.py",
+        "scripts/_vendor/plugin_capabilities.py",
+        (),
+    ),
+    (
         "openavc/core/plugin_handler_rules.py",
         "scripts/_vendor/plugin_handler_rules.py",
         (),
@@ -61,6 +66,10 @@ FILES: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
         "openavc/core/plugin_declarations.py",
         "scripts/_vendor/plugin_declarations.py",
         (
+            (
+                "from openavc.core.plugin_capabilities import",
+                "from .plugin_capabilities import",
+            ),
             (
                 "from openavc.core.plugin_extension_rules import (",
                 "from .plugin_extension_rules import (",
