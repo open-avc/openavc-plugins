@@ -4124,6 +4124,7 @@ def test_a_stored_press_that_starts_with_a_non_action_keeps_saving_through_the_v
 
 # Adjusts the dial and the strip read as changing nothing, and ones they use.
 _ADJUSTS = [{}, {"step": 5}, {"key": ""}, {"key": None}, {"key": False, "min": 0},
+            {"key": 5}, {"key": ["var.v"]},
             {"key": "var.v"}, {"key": "var.v", "step": "2"}]
 
 

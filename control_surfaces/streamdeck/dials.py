@@ -12,8 +12,8 @@ under each dial that shows and runs what that dial does (``dial_zone``).
 Two rules worth knowing before changing this:
 
 - A dial's ``adjust`` and ``pressed_adjust``, and a zone's ``drag_adjust``,
-  change a value only when they name the key they write (``live_adjust``),
-  and one that names none is read as no adjust at all: it neither makes the
+  change a value only when they name the key they write, as text
+  (``live_adjust``), and one that names none is read as no adjust at all: it neither makes the
   push wait for its release (``push_deferred``), nor routes a turn made while
   the dial is held (``held_turn_routed``), nor earns the dial a zone on the
   strip (``shows_on_strip``). The config check asks ``live_adjust`` too, and
@@ -54,8 +54,12 @@ def dial_entry(cfg, index):
 
 
 def live_adjust(value):
-    """An adjust object that names the key it writes, or None."""
-    return value if isinstance(value, dict) and value.get("key") else None
+    """An adjust object that names the state key it writes, as text, or
+    None."""
+    if not isinstance(value, dict):
+        return None
+    key = value.get("key")
+    return value if isinstance(key, str) and key else None
 
 
 def _has_pressed_actions(entry):

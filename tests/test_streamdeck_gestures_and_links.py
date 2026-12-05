@@ -226,6 +226,23 @@ async def test_a_keyless_pressed_adjust_is_no_adjust_so_the_push_fires_at_once(p
 
 
 @pytest.mark.asyncio
+async def test_an_adjust_whose_key_is_not_text_is_no_adjust():
+    # A key the deck cannot write names nothing: the turn runs its actions
+    # and writes nothing, and the push clicks at once.
+    plugin, state, macros, session, _ = _dial_rig(
+        {"press": _m("click"), "adjust": {"key": 5, "step": 1},
+         "pressed_adjust": {"key": ["var.v"]}, "cw": _m("cw")},
+    )
+    await plugin._on_dial_event(session, None, 0, PUSH, True)
+    assert macros.executed == ["click"]
+    await plugin._on_dial_event(session, None, 0, TURN, 1)
+    assert macros.executed == ["click", "cw"]
+    await plugin._on_dial_event(session, None, 0, PUSH, False)
+    await plugin._on_dial_event(session, None, 0, TURN, 1)
+    assert macros.executed == ["click", "cw", "cw"]
+
+
+@pytest.mark.asyncio
 async def test_pressed_ccw_alone_routes_every_turn_while_held():
     # A clockwise turn while held runs pressed_cw (none), not cw.
     plugin, _, macros, session, _ = _dial_rig(
