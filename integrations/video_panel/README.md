@@ -87,8 +87,8 @@ Set the selection from anywhere that can write state:
 - **A script:** `openavc.state.set("plugin.video_panel.selection.front", "auto-chazy-encoder-002")`.
 - **The API:** write the same state key.
 
-Stream ids come from the **Stream** list: a configured stream uses the id you gave
-it; a discovered encoder uses its auto-generated id (visible in the State view
+Stream ids come from the **Stream** list: a configured stream uses the id shown
+under its name on the plugin's page; a discovered encoder uses its auto-generated id (visible in the State view
 under `plugin.video_panel.stream_ids`). Setting the key to an empty value returns
 the element to the fixed **Stream** chosen in its properties, which acts as the
 default until a selection is made.
