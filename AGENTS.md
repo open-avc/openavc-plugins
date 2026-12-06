@@ -2165,7 +2165,17 @@ PLUGIN_INFO = {
 A malformed entry fails the manifest check rather than being quietly dropped —
 a plugin that asked for a port, did not get it, and then failed on a network
 nobody can see is the outcome this avoids. The rule is removed when the plugin
-stops. On Linux the port opens at the next service restart (the firewall helper
+stops.
+
+A port something on the server already holds is not given to the plugin. When
+the plugin starts, each declared port is checked against OpenAVC's own web
+listeners (the HTTP port, the HTTPS port while HTTPS is on, port 80 while Short
+URLs are on), the ports the project's devices send their updates to, and the
+ports of plugins that started earlier. A held port is left out of what the
+firewall opens, the plugin keeps running, and its page in the Programmer says
+which port and what holds it (`problems["network_ports"]` on the plugin
+listing). The verdict stands until the plugin stops; the plugin that started
+first keeps the port. Pick a port no common AV device or service uses. On Linux the port opens at the next service restart (the firewall helper
 runs before the server, so it acts on what the last run wrote); on Windows the
 server applies it immediately when it has the privilege and logs the exact
 `netsh` command when it does not.
