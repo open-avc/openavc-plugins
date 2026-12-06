@@ -28,8 +28,10 @@ class JoinAddress:
     explicit address comes from the plugin's config on every call.
     """
 
-    def __init__(self, guest_alias):
-        self._guest_alias = guest_alias
+    def __init__(self, guest_path):
+        # A callable answering the path guests reach the plugin at, asked
+        # each time an address is built (it can change at a restart).
+        self._guest_path = guest_path
         self._detected = ("", 0.0)  # (auto-detected address, at monotonic)
 
     # ──── The platform's listeners ────
@@ -181,10 +183,10 @@ class JoinAddress:
         if tls_enabled:
             cert = await cert_status()
             if cert == "installed" and self.redirect_http_enabled():
-                return f"http://{self._http_host(host)}/{self._guest_alias}"
+                return f"http://{self._http_host(host)}{self._guest_path()}"
             hostport = host if tls_port == 443 else f"{host}:{tls_port}"
-            return f"https://{hostport}/{self._guest_alias}"
-        return f"{self._http_host(host)}/{self._guest_alias}"
+            return f"https://{hostport}{self._guest_path()}"
+        return f"{self._http_host(host)}{self._guest_path()}"
 
     def _http_host(self, host):
         """``host`` as a typed plain-HTTP address: the port dropped when it is 80."""

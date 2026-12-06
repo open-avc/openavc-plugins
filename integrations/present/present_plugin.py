@@ -196,7 +196,7 @@ class PresentPlugin:
     PLUGIN_INFO = {
         "id": "present",
         "name": "Present",
-        "version": "0.7.7",
+        "version": "0.7.8",
         "author": "OpenAVC",
         "description": "Wireless presentation: share a laptop screen from the browser to the space's displays.",
         "category": "integration",
@@ -401,7 +401,7 @@ class PresentPlugin:
         self._presence = {}  # presenter_name -> since_epoch
         self._code = ("", 0.0)  # (join code, rotated_at monotonic)
         self._labels = {}  # presenter slug -> the display name the guest typed
-        self._join_address = join_address.JoinAddress(_GUEST_ALIAS)
+        self._join_address = join_address.JoinAddress(self._guest_path)
         self._rendered_join_host = None  # join host baked into the sidecar config
         # Stream-display output pipeline:
         self._controllers = {}  # display_id -> output.OutputController
@@ -683,13 +683,21 @@ class PresentPlugin:
     def _display_path(self, display):
         """Site-relative Display URL; the plugin page prepends the origin.
 
-        Uses the short guest-alias mount (the canonical
-        /api/plugins/present/guest/... path serves the same page).
+        Under the short guest-alias mount while the server has it set up (the
+        canonical /api/plugins/present/guest/... path serves the same page).
         """
         return (
-            f"/{_GUEST_ALIAS}/display/{display['id']}"
+            f"{self._guest_path()}/display/{display['id']}"
             f"?key={display.get('display_key', '')}"
         )
+
+    def _guest_path(self):
+        """Where guests reach this plugin's guest routes: the server's answer
+        (api.guest_path, on OpenAVC releases after 0.41.0), which is the long
+        address when another plugin already holds /present; the short address
+        on a server without it."""
+        ask = getattr(self.api, "guest_path", None) if self.api is not None else None
+        return ask() if callable(ask) else f"/{_GUEST_ALIAS}"
 
     @staticmethod
     def _stream_path(display):

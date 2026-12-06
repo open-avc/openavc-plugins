@@ -822,6 +822,24 @@ async def test_join_url_configured_address_and_port_handling():
     assert await plugin2._join_url() == "192.0.2.10:8080/present"
 
 
+@pytest.mark.asyncio
+async def test_join_and_display_addresses_follow_the_platforms_guest_path():
+    """When the server could not set up /present (another plugin holds it),
+    the card, the QR code and every Display URL use the address the server
+    answers instead, so guests and displays reach this plugin."""
+    plugin = _plugin()
+    plugin.api.guest_path = lambda: "/api/plugins/present/guest"
+    assert await plugin._join_url() == "192.0.2.10:8080/api/plugins/present/guest"
+    display = {"id": "main_screen", "display_key": "k1"}
+    assert plugin._display_path(display) == (
+        "/api/plugins/present/guest/display/main_screen?key=k1"
+    )
+    # The short address while the server has it set up.
+    plugin.api.guest_path = lambda: "/present"
+    assert await plugin._join_url() == "192.0.2.10:8080/present"
+    assert plugin._display_path(display) == "/present/display/main_screen?key=k1"
+
+
 def test_slugify_presenter():
     assert PresentPlugin._slugify_presenter("Aaron Todd") == "aaron_todd"
     assert PresentPlugin._slugify_presenter("J.-P. O'Neil") == "j_p_o_neil"
