@@ -34,7 +34,7 @@
         "integrations/present/encoders.py": "8eb08c3f3e11683681a3126fdea7c9c5316575feb4ac5017ab162cb79e4fa242",
         "integrations/present/enum_outputs.ps1": "a9646fee2f56883a09c674400ee185f795b1d5d0a027c9fa152c691a76fa2587",
         "integrations/present/hostoutputs.py": "cda3fe37f70dad3968eea3bb74b589f83511642bb2b0eff6c0d06b7e6b39aaa6",
-        "integrations/present/join_address.py": "940ae7324d4b39ba0100e84e7619375adc8a1c1035214021f9e6fea3c2ccfce9",
+        "integrations/present/join_address.py": "0ecf8d9e7fe281a7e206e3005221f975e19c8d5f39344feedf881a9ff2f389a2",
         "integrations/present/kiosk.py": "c90e08bb08cac8f1df1fd68fc965999f8ce38cbff0e2147bb0572633b1beb48f",
         "integrations/present/output.py": "62334085d9bc4687e2cd36e86333c7f5af165cc847f5873ece383c67513a133c",
         "integrations/present/panel/connect.css": "79ed80bc24f53a7faeda87f7a518e7e4c49c375d0c72c00e056ebfca46ec48cd",
@@ -43,8 +43,8 @@
         "integrations/present/panel/display.css": "ae58056cd8e270024b479ccf006572f318405acfa6a3b3515b6263b0fd2c76c8",
         "integrations/present/panel/display.html": "74c971a0529923fa81f60a5629dcee72cc14d895faef2e4818216f2033e4074c",
         "integrations/present/panel/display.js": "c5348255ea2d3271bfd5a206f9991730312a819fa398585cdec799446acc3966",
-        "integrations/present/plugin.json": "041bdbfbbbf68b815f060dc99b6e77fe8c48a26eec3fb078b0859aba9267abac",
-        "integrations/present/present_plugin.py": "33a53e05a38a5bdced9f29c3904dc77ed1b1577030b91cb7f8dba1938d27a336",
+        "integrations/present/plugin.json": "bc297a25374de9a83d1931eb0dbcbc0d47d1b1f15d7ffd2f3748b169181f8ac5",
+        "integrations/present/present_plugin.py": "088af0a11105e8b255fd6945fa8e825998e869a72d7f86d0986df16cd4630cdb",
         "integrations/present/sidecar.py": "6106cdf5c11dcac2ba552a847b07684bb06ab6e5d419b8afeb2c32a108d448f4"
       }
     },
