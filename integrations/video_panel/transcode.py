@@ -27,10 +27,12 @@ import platform
 import re
 import sys
 
-try:
-    from sidecar import NO_WINDOW
-except ImportError:  # pragma: no cover - exercised only via package-path import
+# Imported as the plugin imports its own modules (video_panel_plugin.py says
+# why the package decides).
+if __package__:
     from .sidecar import NO_WINDOW
+else:  # pragma: no cover - a loader that is not a package one
+    from sidecar import NO_WINDOW
 
 # Always present in the LGPL build; works on every platform.
 SOFTWARE_ENCODER = "libopenh264"

@@ -37,20 +37,20 @@ from pydantic import BaseModel
 # so the relative import is the one that runs there, as it does in the tests,
 # which import the plugin by its package path
 # (integrations.video_panel.video_panel_plugin). The flat import is for a
-# loader that execs this file with the plugin directory on sys.path instead.
-# Either way it stays at module top level: such a loader removes the path entry
-# after load, so a lazy import inside a method would fail under it.
-try:
-    from sidecar import NO_WINDOW, SidecarSupervisor
-except ImportError:  # pragma: no cover - exercised only via package-path import
+# loader that execs this file with the plugin directory on sys.path and no
+# package. The package decides, never a failed import: plugin_repo/.deps is on
+# sys.path too, and a dependency with a top-level module of one of these names
+# would be taken in place of the plugin's own. Either way it stays at module
+# top level: such a loader removes the path entry after load, so a lazy import
+# inside a method would fail under it.
+if __package__:
+    from . import preview_sources, stream_records, transcode
     from .sidecar import NO_WINDOW, SidecarSupervisor
-
-try:
+else:  # pragma: no cover - a loader that is not a package one
     import preview_sources
     import stream_records
     import transcode
-except ImportError:  # pragma: no cover - exercised only via package-path import
-    from . import preview_sources, stream_records, transcode
+    from sidecar import NO_WINDOW, SidecarSupervisor
 
 # A sentence raised as PluginRefusal from start() is the one the AI assistant
 # repeats to the integrator; on an older OpenAVC the card shows it either way.

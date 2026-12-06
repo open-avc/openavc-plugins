@@ -58,24 +58,24 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
-# Sibling module. The plugin loader execs this file with the plugin directory on
-# sys.path (so the flat import resolves) but not as a package, so a relative
-# import would fail there. Test/CI code imports the plugin by its package path
-# (integrations.present.present_plugin), where the flat name isn't on the path
-# but the relative import is. Try both so the plugin loads either way.
-try:
-    from sidecar import SidecarSupervisor
-except ImportError:  # pragma: no cover - exercised only via package-path import
+# Sibling modules. OpenAVC from 0.37.0 imports a plugin as its own package,
+# plugin_<folder>, without putting its folder on sys.path, and the tests import
+# it by its package path (integrations.present.present_plugin): the relative
+# import runs there. An older OpenAVC execs this file with the plugin directory
+# on sys.path and no package, where only the flat import resolves. The package
+# decides, never a failed import: plugin_repo/.deps is on sys.path too, and a
+# dependency with a top-level module of one of these names would be taken in
+# place of the plugin's own.
+if __package__:
+    from . import display_records, encoders, join_address, kiosk, output
     from .sidecar import SidecarSupervisor
-
-try:
+else:  # pragma: no cover - an OpenAVC before 0.37.0
     import display_records
     import encoders
     import join_address
     import kiosk
     import output
-except ImportError:  # pragma: no cover - exercised only via package-path import
-    from . import display_records, encoders, join_address, kiosk, output
+    from sidecar import SidecarSupervisor
 
 # A sentence raised as PluginRefusal from start() is the one the AI assistant
 # repeats to the integrator; on an older OpenAVC the card shows it either way.

@@ -55,12 +55,14 @@ import time
 from collections import deque
 from pathlib import Path
 
-try:
-    import encoders
-    from sidecar import bind_to_process_lifetime
-except ImportError:  # pragma: no cover - package-path import (tests/CI)
+# Imported as the plugin imports its own modules (present_plugin.py says why
+# the package decides).
+if __package__:
     from . import encoders
     from .sidecar import bind_to_process_lifetime
+else:  # pragma: no cover - an OpenAVC before 0.37.0
+    import encoders
+    from sidecar import bind_to_process_lifetime
 
 
 async def _spawn_bound(*args, **kwargs):
