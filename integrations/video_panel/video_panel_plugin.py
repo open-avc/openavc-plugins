@@ -1347,6 +1347,9 @@ class VideoPanelPlugin:
         # re-synced live. Delete-then-add covers both source edits and renames.
         await self._sync_path_delete(stream_id)
         await self._sync_path_add(entry)
+        if entry["stream_id"] != stream_id:
+            # A rename: the old id's status goes, as a delete's does.
+            await self.api.state_set(f"streams.{stream_id}", None)
         await self._publish_streams()
         live = await self._live_status_map()
         return stream_records.programmer_view(entry, live)

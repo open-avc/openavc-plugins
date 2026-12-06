@@ -424,7 +424,7 @@ def test_an_add_whose_path_the_sidecar_refuses_is_kept_and_said():
     assert [s["stream_id"] for s in plugin._streams] == ["cam"]
 
 
-def test_an_edit_renames_in_place_keeps_the_password_and_leaves_the_old_status_key():
+def test_an_edit_renames_in_place_keeps_the_password_and_clears_the_old_status_key():
     plugin, entries = _plugin([
         _stream("a"), _stream("cam", password="secret", username="u"), _stream("z")])
     client = _client(plugin)
@@ -444,6 +444,9 @@ def test_an_edit_renames_in_place_keeps_the_password_and_leaves_the_old_status_k
         ("delete", "/v3/config/paths/delete/cam"),
         ("delete", "/v3/config/paths/delete/cam__src"),
         _add("cam2", "rtsp://u:secret@h/n"),
+        # The old id's status goes, as a delete's does: nothing bound to it
+        # reads a stream that is no longer there.
+        ("state", "streams.cam", None),
         ("state", "stream_ids", json.dumps([
             {"value": "a", "label": "A", "mode": "webrtc"},
             {"value": "cam2", "label": "Cam", "mode": "webrtc"},
@@ -454,8 +457,16 @@ def test_an_edit_renames_in_place_keeps_the_password_and_leaves_the_old_status_k
         ("state", "streams.z", "idle"),
         ("get", "/v3/paths/list"),
     ]
-    assert ("state", "streams.cam", None) not in entries
     assert r.json()["password"] == SAVED_LOGIN
+
+
+def test_an_edit_that_keeps_its_id_never_blanks_its_status_key():
+    plugin, entries = _plugin([_stream("cam")])
+    r = _client(plugin).put("/streams/cam", json={
+        "name": "Cam", "rtsp_url": "rtsp://h/n", "codec_hint": "h264"})
+    assert r.status_code == 200, r.text
+    assert [e for e in entries if e[:2] == ("state", "streams.cam")] == [
+        ("state", "streams.cam", "idle")]
 
 
 def test_an_edit_checks_in_this_order():
