@@ -168,6 +168,15 @@ def entry_from_input(data, stream_id, saved_password=""):
     }
 
 
+def _split_authority(rest):
+    """What follows an address's ``scheme://`` as its host part (any login
+    included) and the rest. The host part ends at the first ``/``, ``?`` or
+    ``#``, so an ``@`` in a query or fragment is never read as a login."""
+    ends = [i for i in (rest.find(c) for c in "/?#") if i != -1]
+    end = min(ends) if ends else len(rest)
+    return rest[:end], rest[end:]
+
+
 def split_url_login(url):
     """``url`` written ``scheme://user:password@host/...`` as the address
     without its login, the username and the password, both unescaped.
@@ -177,9 +186,7 @@ def split_url_login(url):
     scheme, sep, rest = url.partition("://")
     if not sep:
         return url, None, None
-    ends = [i for i in (rest.find(c) for c in "/?#") if i != -1]
-    end = min(ends) if ends else len(rest)
-    authority, tail = rest[:end], rest[end:]
+    authority, tail = _split_authority(rest)
     userinfo, at, host = authority.rpartition("@")
     if not at:
         return url, None, None
@@ -236,7 +243,7 @@ def source_url(url, username, password):
     if not username:
         return url
     scheme, _, rest = url.partition("://")
-    authority = rest.split("/", 1)[0]
+    authority, _ = _split_authority(rest)
     if "@" in authority:
         return url
     cred = f"{quote(username, safe='')}:{quote(password, safe='')}@"

@@ -312,7 +312,12 @@ def test_which_saved_password_a_test_stands_for():
     ("rtsp://h/x", "u s", "p@:/", "rtsp://u%20s:p%40%3A%2F@h/x"),
     ("rtsp://a@h/x", "u", "p", "rtsp://a@h/x"),
     ("rtsp://h/x?y=a@b", "u", "p", "rtsp://u:p@h/x?y=a@b"),
-    ("rtsp://h?y=a@b", "u", "p", "rtsp://h?y=a@b"),
+    # The host part ends at the first / ? or #, as split_url_login reads it:
+    # an @ in a query or fragment is not a login.
+    ("rtsp://h?y=a@b", "u", "p", "rtsp://u:p@h?y=a@b"),
+    ("srt://h:9000?streamid=user@feed", "u", "p", "srt://u:p@h:9000?streamid=user@feed"),
+    ("rtsp://h#a@b", "u", "p", "rtsp://u:p@h#a@b"),
+    ("rtsp://a@h?y=b@c", "u", "p", "rtsp://a@h?y=b@c"),
     ("rtsp://h/x", "u", "", "rtsp://u:@h/x"),
 ])
 def test_putting_a_login_back_into_a_source_address(url, user, password, expected):
