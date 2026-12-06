@@ -502,6 +502,18 @@ class OutputController:
         self.state = "stopped"
         self._log(f"output encoder stopped for display '{self.display_id}'")
 
+    def kill_now(self):
+        """Kill the encoder and its pumps without awaiting anything: the last
+        resort of a stop that is out of time."""
+        self._stopping = True
+        pumps = [p.proc for p in (self._active, self._standby) if p is not None]
+        for proc in [self._encoder, *pumps]:
+            if proc is not None and proc.returncode is None:
+                try:
+                    proc.kill()
+                except (ProcessLookupError, OSError):
+                    pass
+
     # ── Encoder lifecycle ──
 
     async def _spawn_encoder(self):

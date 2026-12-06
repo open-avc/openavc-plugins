@@ -380,3 +380,17 @@ async def test_encoder_circuit_breaker(tmp_path, monkeypatch):
     await asyncio.sleep(0.2)
     assert len(spawner.encoders()) == 2
     await ctl.stop()
+
+
+@pytest.mark.asyncio
+async def test_kill_now_kills_the_encoder_and_its_pumps_without_waiting(tmp_path):
+    spawner = _Spawner()
+    ctl = _controller(tmp_path, spawner)
+    await ctl.start()
+    await _until(lambda: len(spawner.encoders()) == 1 and len(spawner.idle_pumps()) == 1)
+    ctl.kill_now()
+    assert [p.returncode for p in spawner.procs] == [-9, -9]
+    # The end of a stop: nothing comes back.
+    await asyncio.sleep(0.05)
+    assert len(spawner.procs) == 2
+    await ctl.stop()

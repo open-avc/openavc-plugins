@@ -67,9 +67,10 @@ from pydantic import BaseModel
 # dependency with a top-level module of one of these names would be taken in
 # place of the plugin's own.
 if __package__:
-    from . import display_records, encoders, join_address, kiosk, output
+    from . import child_record, display_records, encoders, join_address, kiosk, output
     from .sidecar import SidecarSupervisor
 else:  # pragma: no cover - an OpenAVC before 0.37.0
+    import child_record
     import display_records
     import encoders
     import join_address
@@ -189,6 +190,17 @@ class ConnectIn(BaseModel):
 
     name: str
     code: str
+
+
+def _kill_children(kiosks, controllers, sup):
+    """Kill every process Present has running without awaiting anything: the
+    last resort of a stop that is out of time."""
+    if kiosks is not None:
+        kiosks.kill_now()
+    for controller in controllers:
+        controller.kill_now()
+    if sup is not None:
+        sup.kill_now()
 
 
 class PresentPlugin:
@@ -456,16 +468,17 @@ class PresentPlugin:
         self._config_path = self.api.data_dir / "mediamtx.yml"
         self._config_path.write_text(self._render_config(), encoding="utf-8")
 
-        # If something already answers on the control port, our MediaMTX
-        # could never bind — it would crash-loop into the circuit breaker
-        # while the imposter (usually an orphan from an unclean shutdown)
-        # half-serves traffic. Refuse loudly instead.
+        # A MediaMTX an earlier run of this plugin left running is ended by
+        # its record. If something else still answers on the control port,
+        # our MediaMTX could never bind: it would crash-loop into the circuit
+        # breaker while the imposter half-serves traffic. Refuse loudly.
+        await self._end_leftover_sidecar()
         if await self._api_get("/v3/paths/list") is not None:
             raise await self._refusal(
-                f"Another process is already using this plugin's media ports "
-                f"(something answers on {_API_HOST}:{_API_PORT}) — usually a "
-                "MediaMTX left over from an unclean shutdown. Close it (or "
-                "restart this computer), then enable the plugin again."
+                f"Another program is already using port {_API_PORT} on this "
+                "computer, so the Present plugin's media server cannot start. "
+                "Close that program or restart the computer, then enable the "
+                "plugin again."
             )
 
         await self.api.state_set("running", False)
@@ -480,16 +493,16 @@ class PresentPlugin:
             on_circuit_break=self._on_sidecar_circuit_break,
             task_factory=self.api.create_task,
         )
+        self._supervisor.record_children(self._sidecar_record())
 
         try:
             await self._bring_up()
-        except Exception:
+        except BaseException:
             # Don't leave orphaned processes if start() fails partway.
-            if self._kiosk is not None:
-                await self._kiosk.stop()
-                self._kiosk = None
-            await self._supervisor.stop()
-            self._supervisor = None
+            # BaseException, not Exception: the platform caps start(), so a
+            # cancellation is the likeliest way out of a bring-up that waits
+            # on MediaMTX.
+            await self._stop_children_now()
             raise
 
     def _find_binaries(self):
@@ -503,6 +516,21 @@ class PresentPlugin:
         if self._ffmpeg_bin is None:
             return "FFmpeg"
         return None
+
+    def _sidecar_record(self):
+        """Where the running MediaMTX is recorded (child_record)."""
+        return self.api.data_dir / "mediamtx.pid"
+
+    async def _end_leftover_sidecar(self):
+        """End the MediaMTX an earlier run of this plugin left running, found
+        by its record, so the ports are free again. A copy this plugin did not
+        record is left for the port check to refuse."""
+        pid = await child_record.end_leftover(self._sidecar_record())
+        if pid is not None:
+            self.api.log(
+                f"Ended the MediaMTX an earlier run of this plugin left running (pid {pid})",
+                "warning",
+            )
 
     async def _refusal(self, msg):
         """Mark the plugin not running with ``msg`` as its error; the refusal
@@ -563,16 +591,37 @@ class PresentPlugin:
 
     async def stop(self):
         # State keys, subscriptions, and managed tasks are cleaned up by the
-        # platform; we only need to stop the external processes — kiosk
-        # browsers and output encoders first (the encoders publish into the
-        # sidecar), then the sidecar.
-        if self._kiosk is not None:
-            await self._kiosk.stop()
-            self._kiosk = None
+        # platform; we only need to stop the external processes.
+        await self._stop_children_now()
+
+    async def _stop_children_now(self):
+        """Stop the kiosk browsers and the output encoders, then the sidecar
+        (the encoders publish into it), even while this task is cancelled.
+
+        The platform bounds stop(), and the three stages can outlast it: each
+        waits for its processes to exit. A cancellation landing between two
+        of them left MediaMTX running with nothing supervising it. So the stop
+        runs shielded, on a task of its own, and a cancellation or a failure
+        kills whatever is still running at once.
+        """
+        kiosks, self._kiosk = self._kiosk, None
+        controllers = list(self._controllers.values())
+        sup, self._supervisor = self._supervisor, None
+        try:
+            await asyncio.shield(self._stop_children(kiosks, sup))
+        except asyncio.CancelledError:
+            _kill_children(kiosks, controllers, sup)
+            raise
+        except Exception as e:
+            _kill_children(kiosks, controllers, sup)
+            self.api.log(f"Present's processes did not stop cleanly ({e}); killed them", "warning")
+
+    async def _stop_children(self, kiosks, sup):
+        if kiosks is not None:
+            await kiosks.stop()
         await self._stop_all_outputs()
-        if self._supervisor is not None:
-            await self._supervisor.stop()
-            self._supervisor = None
+        if sup is not None:
+            await sup.stop()
 
     async def health_check(self):
         if self._supervisor is not None and self._supervisor.running:

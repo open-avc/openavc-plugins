@@ -44,9 +44,10 @@ from pydantic import BaseModel
 # top level: such a loader removes the path entry after load, so a lazy import
 # inside a method would fail under it.
 if __package__:
-    from . import preview_sources, stream_records, transcode
+    from . import child_record, preview_sources, stream_records, transcode
     from .sidecar import NO_WINDOW, SidecarSupervisor
 else:  # pragma: no cover - a loader that is not a package one
+    import child_record
     import preview_sources
     import stream_records
     import transcode
@@ -549,6 +550,7 @@ class VideoPanelPlugin:
         await self.api.state_set("error", "")
         await self.api.state_set("sidecar", "starting")
 
+        await self._end_leftover_sidecar()
         busy = await self._port_already_in_use()
         if busy:
             raise await self._refusal_port_taken(busy)
@@ -561,6 +563,7 @@ class VideoPanelPlugin:
             on_circuit_break=self._on_sidecar_circuit_break,
             task_factory=self.api.create_task,
         )
+        self._supervisor.record_children(self._sidecar_record())
 
         self._encoder_deadline = time.monotonic() + _ENCODER_BUDGET
         try:
@@ -606,14 +609,29 @@ class VideoPanelPlugin:
         await self.api.state_set("error", msg)
         return PluginRefusal(msg)
 
+    def _sidecar_record(self):
+        """Where the running MediaMTX is recorded (child_record)."""
+        return self.api.data_dir / "mediamtx.pid"
+
+    async def _end_leftover_sidecar(self):
+        """End the MediaMTX an earlier run of this plugin left running, found
+        by its record, so the ports are free again. A copy this plugin did not
+        record is left for the port check to refuse."""
+        pid = await child_record.end_leftover(self._sidecar_record())
+        if pid is not None:
+            self.api.log(
+                f"Ended the MediaMTX an earlier run of this plugin left running (pid {pid})",
+                "warning",
+            )
+
     async def _refusal_port_taken(self, port):
         """Mark the sidecar failed for a port another process holds; the
         refusal start() raises. (`running` is already false: start() wrote it
         before it looked.)"""
         msg = (
-            f"Port {port} on this machine is already in use, so the video "
-            "server cannot start. Another copy of it is most likely still "
-            "running. Stop it, then start the Video Panel plugin again."
+            f"Port {port} on this machine is already in use by another "
+            "program, so the video server cannot start. Close that program "
+            "or restart the computer, then start the Video Panel plugin again."
         )
         await self.api.state_set("error", msg)
         await self.api.state_set("sidecar", "failed")

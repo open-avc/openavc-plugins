@@ -1187,6 +1187,10 @@ def _startable(monkeypatch, tmp_path, *, deps=("mediamtx", "ffmpeg"), busy=None,
         entries.append(("ready_check",))
         return ready
 
+    async def end_leftover(path):
+        entries.append(("end_leftover", path))
+        return None
+
     class _Supervisor:
         def __init__(self, cmd, *, name, log, on_status, on_circuit_break, task_factory):
             entries.append((
@@ -1194,6 +1198,9 @@ def _startable(monkeypatch, tmp_path, *, deps=("mediamtx", "ffmpeg"), busy=None,
                 on_circuit_break.__name__, task_factory == plugin.api.create_task,
             ))
             self.running = False
+
+        def record_children(self, path):
+            entries.append(("record_children", path))
 
         async def start(self):
             entries.append(("supervisor_start", plugin._encoder_deadline is not None))
@@ -1207,6 +1214,7 @@ def _startable(monkeypatch, tmp_path, *, deps=("mediamtx", "ffmpeg"), busy=None,
             entries.append(("kill",))
 
     monkeypatch.setattr(vp_mod, "SidecarSupervisor", _Supervisor)
+    monkeypatch.setattr(vp_mod.child_record, "end_leftover", end_leftover)
     monkeypatch.setattr(vp_mod.sys, "platform", "linux")
     plugin._resolve_dep = resolve
     plugin._ensure_executable = lambda path: entries.append(("ensure_executable", str(path)))
@@ -1227,7 +1235,7 @@ async def test_a_start_brings_everything_up_in_this_order(monkeypatch, tmp_path)
         _stream("cam", rtsp_url="rtsp://u:p@h/x", name="Cam")])
     await plugin.start(plugin.api)
     config = tmp_path / "mediamtx.yml"
-    assert entries[:13] == [
+    assert entries[:15] == [
         ("resolve", "mediamtx"),
         ("resolve", "ffmpeg"),
         ("ensure_executable", "/deps/mediamtx"),
@@ -1235,16 +1243,20 @@ async def test_a_start_brings_everything_up_in_this_order(monkeypatch, tmp_path)
         ("state", "running", False),
         ("state", "error", ""),
         ("state", "sidecar", "starting"),
+        # A copy an earlier run left running is ended before the ports are
+        # looked at, so only a stranger's copy is refused.
+        ("end_leftover", tmp_path / "mediamtx.pid"),
         ("port_check",),
         ("supervisor", ["/deps/mediamtx", str(config)], "mediamtx", True,
          "_on_sidecar_status", "_on_sidecar_circuit_break", True),
+        ("record_children", tmp_path / "mediamtx.pid"),
         ("supervisor_start", True),
         ("ready_check",),
         ("state", "running", True),
         ("register_router", {"panel_paths": _PANEL_PATHS}),
     ]
     moved = _stream("cam", rtsp_url="rtsp://h/x", name="Cam", username="u", password="p")
-    rest = entries[13:]
+    rest = entries[15:]
     assert rest[:5] == [
         _add("cam", "rtsp://u:p@h/x"),
         ("save", [moved]),
@@ -1312,9 +1324,9 @@ async def test_a_start_without_ffmpeg_carries_on(monkeypatch, tmp_path):
 async def test_a_start_with_a_port_taken_refuses_after_writing_its_config(monkeypatch, tmp_path):
     plugin, entries = _startable(monkeypatch, tmp_path, busy=8889)
     msg = (
-        "Port 8889 on this machine is already in use, so the video server cannot "
-        "start. Another copy of it is most likely still running. Stop it, then "
-        "start the Video Panel plugin again."
+        "Port 8889 on this machine is already in use by another program, so the "
+        "video server cannot start. Close that program or restart the computer, "
+        "then start the Video Panel plugin again."
     )
     with pytest.raises(vp_mod.PluginRefusal) as exc:
         await plugin.start(plugin.api)
@@ -1325,6 +1337,7 @@ async def test_a_start_with_a_port_taken_refuses_after_writing_its_config(monkey
         ("state", "running", False),
         ("state", "error", ""),
         ("state", "sidecar", "starting"),
+        ("end_leftover", tmp_path / "mediamtx.pid"),
         ("port_check",),
         ("state", "error", msg),
         ("state", "sidecar", "failed"),

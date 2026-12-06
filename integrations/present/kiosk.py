@@ -31,6 +31,12 @@ see the plugin README for the user-facing story):
   migrate the window onto the console/panel screen — and it relaunches at
   freshly computed coordinates when the output returns (covers replug at a
   different position, resolution changes, and overnight TV power cycles).
+- **A browser left running holds its display's profile.** Each launch records
+  the browser (``child_record``: its pid, start time and ``--user-data-dir``
+  argument) beside the profile, and a stop that ends it removes the record.
+  A browser the server left running when it ended without stopping the
+  plugin is found by that record before the display's next launch, and
+  ended, so the new window can own the profile.
 - **Windows services live in session 0** and can neither draw on the desktop
   nor see the real monitors. When the server runs as a service, the browser
   is launched into the signed-in console user's session
@@ -59,9 +65,10 @@ from pathlib import Path
 # Imported as the plugin imports its own modules (present_plugin.py says why
 # the package decides).
 if __package__:
-    from . import hostoutputs
+    from . import child_record, hostoutputs
     from .sidecar import bind_to_process_lifetime
 else:  # pragma: no cover - an OpenAVC before 0.37.0
+    import child_record
     import hostoutputs
     from sidecar import bind_to_process_lifetime
 
@@ -157,6 +164,12 @@ def _app_paths_lookup(exe):  # pragma: no cover - Windows registry
 # ──── Kiosk argv ────
 
 
+def profile_arg(profile_dir):
+    """The argument that gives a kiosk browser its profile folder, and so
+    names it as the browser of that display."""
+    return f"--user-data-dir={profile_dir}"
+
+
 def build_kiosk_args(browser, family, url, rect, profile_dir, *,
                      ozone_x11=False, windows=None):
     """The kiosk launch argv, placed on the output described by ``rect``.
@@ -176,7 +189,7 @@ def build_kiosk_args(browser, family, url, rect, profile_dir, *,
         args.append("--ozone-platform=x11")
     args += [
         "--kiosk",
-        f"--user-data-dir={profile_dir}",
+        profile_arg(profile_dir),
         f"--window-position={rect['x']},{rect['y']}",
         f"--window-size={rect['width']},{rect['height']}",
         "--no-first-run",
@@ -198,9 +211,12 @@ def build_kiosk_args(browser, family, url, rect, profile_dir, *,
 
 
 class AsyncioProcessBackend:
-    """Spawn/track children with asyncio (Windows interactive + Linux)."""
+    """Spawn/track children with asyncio (Windows interactive + Linux).
 
-    async def spawn(self, argv, env=None, hidden=False):
+    A backend's ``spawn`` hands the new process's pid to ``record`` when
+    given one: only a real spawn records, never a test's made-up pid."""
+
+    async def spawn(self, argv, env=None, hidden=False, record=None):
         proc = await asyncio.create_subprocess_exec(
             *argv,
             stdin=asyncio.subprocess.DEVNULL,
@@ -211,6 +227,8 @@ class AsyncioProcessBackend:
         # A hard-killed server must never leave a kiosk browser covering the
         # display (and holding its profile dir against the next start).
         bind_to_process_lifetime(proc.pid)
+        if record is not None:
+            record(proc.pid)
         return _AsyncioProc(proc)
 
 
@@ -250,11 +268,13 @@ class Win32SessionBackend:  # pragma: no cover - exercised on Windows services
     with the user's environment block.
     """
 
-    async def spawn(self, argv, env=None, hidden=False):
+    async def spawn(self, argv, env=None, hidden=False, record=None):
         # The Win32 calls are quick and synchronous; keep them off the loop.
         pid, handle = await asyncio.to_thread(_create_process_in_console_session,
                                               argv, hidden)
         bind_to_process_lifetime(pid)
+        if record is not None:
+            record(pid)
         return _Win32Proc(pid, handle)
 
 
@@ -601,6 +621,7 @@ class _Kiosk:
         self.spec = spec  # {"output": <output id>, "url": <display URL>}
         self.state = "starting"
         self.proc = None
+        self.record = None  # where the running browser is recorded
         self.launched_at = 0.0
         self.launched_rect = None
         self.failures = deque()
@@ -640,6 +661,7 @@ class KioskManager:
         self._wake = asyncio.Event()
         self._stopping = False
         self._reconcile_lock = asyncio.Lock()
+        self._ending = set()  # browsers asked to exit and not yet gone
 
     # ── Public surface ──
 
@@ -683,6 +705,16 @@ class KioskManager:
                 await self._ensure_dead(kiosk)
                 kiosk.state = "stopped"
             self._kiosks = {}
+
+    def kill_now(self):
+        """Kill every kiosk browser without awaiting anything: the last
+        resort of a stop that is out of time. Reaches a browser a stop has
+        already asked to exit, too."""
+        self._stopping = True
+        procs = [k.proc for k in self._kiosks.values() if k.proc is not None]
+        for proc in [*procs, *self._ending]:
+            if proc.alive():
+                proc.kill()
 
     def state_for(self, display_id):
         if not self._env.supported:
@@ -826,8 +858,20 @@ class KioskManager:
         if self._env.ozone_x11 is False and self._env.label == "wayland":
             self._log_once(kiosk, f"display '{display_id}': no XWayland socket; "
                            "the window may open on the wrong output", "warning")
+        kiosk.record = record_path(self._data_dir, display_id)
+        leftover = await child_record.end_leftover(kiosk.record)
+        if leftover is not None:
+            self._log(f"display '{display_id}': ended the browser an earlier run "
+                      f"left running on this display's profile (pid {leftover})",
+                      "warning")
+        marker = profile_arg(profile_dir)
+
+        def record(pid):
+            child_record.record(kiosk.record, pid, marker)
+
         try:
-            kiosk.proc = await self._env.backend.spawn(argv, env=self._env.launch_env())
+            kiosk.proc = await self._env.backend.spawn(
+                argv, env=self._env.launch_env(), record=record)
         except OSError as e:
             kiosk.state = "error"
             kiosk.proc = None
@@ -901,15 +945,22 @@ class KioskManager:
         kiosk.proc = None
         if proc is None or not proc.alive():
             return
-        proc.terminate()
+        self._ending.add(proc)
         try:
-            await asyncio.wait_for(proc.wait(), timeout=_TERMINATE_GRACE)
-        except asyncio.TimeoutError:
-            proc.kill()
+            proc.terminate()
             try:
                 await asyncio.wait_for(proc.wait(), timeout=_TERMINATE_GRACE)
             except asyncio.TimeoutError:
-                self._log("a kiosk browser did not exit after kill", "warning")
+                proc.kill()
+                try:
+                    await asyncio.wait_for(proc.wait(), timeout=_TERMINATE_GRACE)
+                except asyncio.TimeoutError:
+                    self._log("a kiosk browser did not exit after kill", "warning")
+                    return
+        finally:
+            self._ending.discard(proc)
+        if kiosk.record is not None:
+            child_record.forget(kiosk.record, proc.pid)
 
     def _verify_placement(self, display_id, kiosk, output, now):
         """Log (once per launch) when the window isn't where it was told to be.
@@ -959,9 +1010,18 @@ class KioskManager:
                 pass
 
 
+def record_path(data_dir, display_id):
+    """Where a display's running kiosk browser is recorded (child_record)."""
+    return Path(data_dir) / "kiosk" / f"{display_id}.pid"
+
+
 def remove_profile(data_dir, display_id):
     """Best-effort cleanup of a deleted display's browser profile dir."""
     try:
         shutil.rmtree(Path(data_dir) / "kiosk" / display_id)
+    except OSError:
+        pass
+    try:
+        record_path(data_dir, display_id).unlink()
     except OSError:
         pass

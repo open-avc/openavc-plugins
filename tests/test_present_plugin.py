@@ -1618,5 +1618,5 @@ async def test_start_refuses_when_media_ports_already_answer(tmp_path, monkeypat
     # Marked for the reader, so the AI assistant can repeat it.
     assert isinstance(excinfo.value, present_plugin.PluginRefusal)
     assert plugin.api.state["running"] is False
-    assert "unclean shutdown" in plugin.api.state["error"]
+    assert "Close that program or restart the computer" in plugin.api.state["error"]
     assert plugin._supervisor is None  # never spawned anything

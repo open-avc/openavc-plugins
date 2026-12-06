@@ -17,6 +17,8 @@ Run from the openavc-plugins root: pytest tests/test_present_kiosk.py -v
 """
 
 import asyncio
+import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -26,7 +28,7 @@ _PLUGINS_ROOT = Path(__file__).resolve().parents[1]
 if str(_PLUGINS_ROOT) not in sys.path:
     sys.path.insert(0, str(_PLUGINS_ROOT))
 
-from integrations.present import hostoutputs, kiosk  # noqa: E402
+from integrations.present import child_record, hostoutputs, kiosk  # noqa: E402
 
 
 # ──── xrandr parsing ────
@@ -255,7 +257,7 @@ class _FakeBackend:
         self.spawned = []  # (argv, env)
         self.procs = []
 
-    async def spawn(self, argv, env=None, hidden=False):
+    async def spawn(self, argv, env=None, hidden=False, record=None):
         proc = _FakeProc(pid=1000 + len(self.procs))
         self.spawned.append((argv, env))
         self.procs.append(proc)
@@ -575,7 +577,7 @@ def test_manager_sync_serializes_with_inflight_tick(tmp_path):
         release = asyncio.Event()
         real_spawn = env.backend.spawn
 
-        async def slow_spawn(argv, env=None, hidden=False):
+        async def slow_spawn(argv, env=None, hidden=False, record=None):
             await release.wait()
             return await real_spawn(argv, env=env, hidden=hidden)
 
@@ -627,3 +629,108 @@ def test_manager_raises_window_after_launch(tmp_path):
         assert len(env.raise_calls) == 4
 
     asyncio.run(run())
+
+
+# ──── A browser left running, and a stop that is out of time ────
+
+
+class _StubbornProc(_FakeProc):
+    """Ignores terminate; only a kill ends it."""
+
+    def __init__(self, pid=1000):
+        super().__init__(pid)
+        self._gone = asyncio.Event()
+
+    def terminate(self):
+        self.terminated = True
+
+    def kill(self):
+        self.returncode = -9
+        self._gone.set()
+
+    async def wait(self):
+        await self._gone.wait()
+        return self.returncode
+
+
+def test_a_launch_first_ends_the_browser_an_earlier_run_left_on_its_profile(tmp_path):
+    marker = kiosk.profile_arg(tmp_path / "kiosk" / "main")
+    leftover = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", marker])
+    record = kiosk.record_path(tmp_path, "main")
+    child_record.record(record, leftover.pid, marker)
+    logs = []
+
+    async def run():
+        manager, env, clock = _manager(tmp_path, outputs=[_OUT_PRIMARY, _OUT_A])
+        manager._log_fn = lambda msg, level="info": logs.append((level, msg))
+        await manager.sync(_SPEC)
+        await manager.reconcile()
+        assert len(env.backend.spawned) == 1
+        argv, _ = env.backend.spawned[0]
+        assert marker in argv  # the argument the record names the browser by
+
+    try:
+        asyncio.run(run())
+        assert leftover.poll() is not None
+        assert not record.exists()
+        assert ("warning", "display 'main': ended the browser an earlier run left running "
+                f"on this display's profile (pid {leftover.pid})") in logs
+    finally:
+        leftover.kill()
+        leftover.wait()
+
+
+def test_a_real_spawn_hands_its_pid_to_the_record(tmp_path):
+    async def run():
+        seen = []
+        proc = await kiosk.AsyncioProcessBackend().spawn(
+            [sys.executable, "-c", "import time; time.sleep(60)"], record=seen.append)
+        try:
+            assert seen == [proc.pid]
+        finally:
+            proc.kill()
+            await proc.wait()
+
+    asyncio.run(run())
+
+
+def test_a_stop_that_ends_the_browser_removes_its_record(tmp_path):
+    async def run():
+        manager, env, clock = _manager(tmp_path, outputs=[_OUT_PRIMARY, _OUT_A])
+        await manager.sync(_SPEC)
+        await manager.reconcile()
+        proc = env.backend.procs[0]
+        record = kiosk.record_path(tmp_path, "main")
+        record.write_text(json.dumps({"pid": proc.pid, "started": 0, "marker": "x"}), encoding="utf-8")
+        await manager.stop()
+        assert proc.terminated and not record.exists()
+
+    asyncio.run(run())
+
+
+def test_kill_now_reaches_a_browser_a_stop_is_still_waiting_on(tmp_path):
+    async def run():
+        manager, env, clock = _manager(tmp_path, outputs=[_OUT_PRIMARY, _OUT_A])
+        stubborn = _StubbornProc()
+
+        async def spawn(argv, env=None, hidden=False, record=None):
+            return stubborn
+
+        env.backend.spawn = spawn
+        await manager.sync(_SPEC)
+        await manager.reconcile()
+        stopping = asyncio.ensure_future(manager.stop())
+        await asyncio.sleep(0.05)
+        assert stubborn.terminated and not stopping.done()  # waiting out its grace
+        manager.kill_now()
+        await asyncio.wait_for(stopping, timeout=1.0)
+        assert stubborn.returncode == -9
+
+    asyncio.run(run())
+
+
+def test_remove_profile_takes_the_record_with_it(tmp_path):
+    (tmp_path / "kiosk" / "main").mkdir(parents=True)
+    kiosk.record_path(tmp_path, "main").write_text("{}", encoding="utf-8")
+    kiosk.remove_profile(tmp_path, "main")
+    assert list((tmp_path / "kiosk").iterdir()) == []

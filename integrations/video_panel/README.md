@@ -273,8 +273,9 @@ connection error rather than a picture.
 - **Plugin shows Error on start:** The MediaMTX helper could not start. Check the
   System Log. If the binary is missing, reinstall the plugin so its components
   download again. If the message names a port that is already in use, another
-  copy of the helper is still running on this machine: stop it, then start the
-  plugin again.
+  program on this machine holds it: close that program or restart the computer,
+  then start the plugin again. A copy of the helper that an earlier run of the
+  plugin left running is ended by the next start on its own.
 - **Stream not showing video:** Verify the source URL plays in a tool like VLC, and
   that the username and password are correct. Check
   `plugin.video_panel.streams.<stream_id>` in the State view.

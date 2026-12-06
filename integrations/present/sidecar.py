@@ -14,6 +14,10 @@ server dies hard (console window closed, ``taskkill /f``) — the orphan keeps
 running, keeps its ports, and the next start crash-loops against it while
 the half-dead orphan keeps half-serving traffic.
 
+Told where (``record_children``), each child is also recorded in the plugin's
+data folder when it is spawned, and forgotten when a stop has ended it
+(``child_record``), so the next start can end a child the server left running.
+
 No OpenAVC imports — the host plugin injects logging and notification callbacks,
 which keeps this module reusable and unit-testable against a trivial dummy
 process.
@@ -23,7 +27,15 @@ import asyncio
 import sys
 import time
 from collections import deque
+from pathlib import Path
 from typing import Awaitable, Callable, Optional, Sequence, Union
+
+# Imported as the plugin imports its own modules (the plugin's main file says
+# why the package decides).
+if __package__:
+    from . import child_record
+else:  # pragma: no cover - a loader that is not a package one
+    import child_record
 
 # Restart backoff schedule in seconds; the final value repeats for later retries.
 _BACKOFF_SCHEDULE = (1.0, 2.0, 5.0, 10.0)
@@ -145,6 +157,7 @@ class SidecarSupervisor:
         task_factory: Optional[TaskFactory] = None,
     ):
         self._cmd = list(cmd)
+        self._record: Optional[Path] = None
         self._name = name
         self._log = log
         self._on_status = on_status
@@ -161,6 +174,11 @@ class SidecarSupervisor:
         self._failures: deque[float] = deque()
         self._backoff_index = 0
         self._spawn_time = 0.0
+
+    def record_children(self, path: Path) -> None:
+        """Record each child at ``path`` (``child_record``) from the next
+        spawn on; the last argument of the command names this plugin's copy."""
+        self._record = path
 
     @property
     def running(self) -> bool:
@@ -213,9 +231,36 @@ class SidecarSupervisor:
 
         await self._cancel_drains()
         self._proc = None
+        self._forget_exited(proc)
         self._emit_log(f"{self._name} stopped", "info")
 
+    def kill_now(self) -> None:
+        """Kill the child without awaiting anything.
+
+        The last resort for a caller being cancelled: ``stop()`` needs the loop
+        to come back to it at least twice, and a caller that is out of time has
+        no way to promise that. This one call is all it takes for the OS to
+        release the ports, and the process is reaped by whoever gets back to
+        ``wait()`` -- the monitor loop, a later ``stop()``, or the loop's own
+        child watcher.
+        """
+        self._stopping = True
+        proc = self._proc
+        if proc is None or proc.returncode is not None:
+            return
+        try:
+            proc.kill()
+        except (ProcessLookupError, OSError):
+            pass
+
     # ──── Internals ────
+
+    def _forget_exited(self, proc) -> None:
+        """Remove the record of a child that has exited."""
+        if self._record is None or proc is None:
+            return
+        if proc.returncode is not None:
+            child_record.forget(self._record, proc.pid)
 
     async def _spawn(self) -> None:
         self._proc = await asyncio.create_subprocess_exec(
@@ -224,6 +269,8 @@ class SidecarSupervisor:
             stderr=asyncio.subprocess.PIPE,
         )
         bind_to_process_lifetime(self._proc.pid)
+        if self._record is not None:
+            child_record.record(self._record, self._proc.pid, self._cmd[-1])
         self._spawn_time = time.monotonic()
         self._drains = [
             self._make_task(self._drain(self._proc.stdout, "out")),
