@@ -29,7 +29,7 @@ Streams are stored with the project. Each stream has:
 | Field | Description |
 |-------|-------------|
 | Name | Friendly name shown in the UI |
-| Stream ID | Short unique identifier (lowercase, no spaces) |
+| Stream ID | Short unique identifier (lowercase, no spaces). Left empty, one is made from the name: a second "Front Door" is `front_door_2` |
 | Source URL | The stream address, e.g. `rtsp://192.168.1.50:554/stream1` |
 | Username / Password | Source login, if the stream is protected |
 | Transcode | Whether the source is re-encoded to H.264 (see Transcoding below) |

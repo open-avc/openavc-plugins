@@ -886,6 +886,20 @@ def test_crud_add_list_edit_delete():
     assert "left" not in plugin._routing
 
 
+def test_a_blank_id_is_picked_from_the_name():
+    """The Programmer's Add Display sends an empty id unless one was typed:
+    a taken name and a reserved word each get the next free id, not a refusal."""
+    client, _plugin_, _api = _ext_client()
+
+    lobby = client.post("/displays", json={"label": "Lobby", "display_id": ""})
+    again = client.post("/displays", json={"label": "Lobby", "display_id": "  "})
+    status = client.post("/displays", json={"label": "Status", "display_id": ""})
+    assert [r.status_code for r in (lobby, again, status)] == [200, 200, 200]
+    assert [r.json()["id"] for r in (lobby, again, status)] == ["lobby", "lobby_2", "status_2"]
+    # A typed id is taken as typed, and refused when it is taken.
+    assert client.post("/displays", json={"label": "Lobby", "display_id": "lobby"}).status_code == 409
+
+
 def test_crud_validation_and_conflicts():
     client, _plugin_, _api = _ext_client(displays=[_DISPLAY])
 

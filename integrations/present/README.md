@@ -103,7 +103,7 @@ project and managed on the plugin's page in the Programmer. Each display has:
 | Field | Description |
 |-------|-------------|
 | Name | Friendly name, e.g. "Main Screen" or "Overflow TV" |
-| Display ID | Short unique identifier (lowercase, no spaces) |
+| Display ID | Short unique identifier (lowercase, no spaces). Left empty, one is made from the name: a second "Main Screen" is `main_screen_2` |
 | Kind | **Browser** (opens the Display page) or **Stream** (pulled by a decoder) |
 | Display link | Browser displays: the URL to open on the device driving that screen |
 | Stream URLs | Stream displays: the RTSP and SRT addresses a decoder pulls |

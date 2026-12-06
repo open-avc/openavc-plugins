@@ -467,6 +467,20 @@ def test_crud_add_list_edit_delete(monkeypatch):
 
 
 @pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
+def test_a_blank_stream_id_is_picked_from_the_name(monkeypatch):
+    """The Programmer's Add Stream sends an empty id unless one was typed: a
+    taken name gets the next free id, not a refusal."""
+    client, _plugin, _added, _deleted = _crud_client(monkeypatch)
+
+    first = client.post("/streams", json={"name": "Front Door", "rtsp_url": "rtsp://cam/1", "stream_id": ""})
+    again = client.post("/streams", json={"name": "Front Door", "rtsp_url": "rtsp://cam/2", "stream_id": "  "})
+    assert [r.status_code for r in (first, again)] == [200, 200]
+    assert [r.json()["stream_id"] for r in (first, again)] == ["front_door", "front_door_2"]
+    # A typed id is taken as typed, and refused when it is taken.
+    taken = client.post("/streams", json={"name": "X", "rtsp_url": "rtsp://cam/3", "stream_id": "front_door"})
+    assert taken.status_code == 409
+
+
 def test_crud_validation_and_conflicts(monkeypatch):
     client, plugin, _added, _deleted = _crud_client(monkeypatch)
 

@@ -89,7 +89,7 @@
       "file": "integrations/video_panel",
       "format": "directory",
       "category": "integration",
-      "version": "0.23.5",
+      "version": "0.23.6",
       "author": "OpenAVC",
       "license": "MIT",
       "platforms": [
@@ -115,7 +115,7 @@
       "file": "integrations/present",
       "format": "directory",
       "category": "integration",
-      "version": "0.7.6",
+      "version": "0.7.7",
       "author": "OpenAVC",
       "license": "MIT",
       "platforms": [

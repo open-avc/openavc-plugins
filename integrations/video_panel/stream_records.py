@@ -107,6 +107,12 @@ def slugify(name):
 
 
 def unique_stream_id(streams, name):
+    """An id derived from ``name`` that no stream holds.
+
+    The one rule for a new stream's id: the Programmer's Add Stream sends a
+    blank id unless the integrator typed one, and shows the id this picks,
+    so a second "Front Door" is ``front_door_2`` rather than a refusal.
+    """
     base = slugify(name)
     sid = base
     n = 2

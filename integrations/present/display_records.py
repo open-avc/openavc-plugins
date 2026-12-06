@@ -62,7 +62,13 @@ def slugify(label):
 
 
 def unique_id(records, label):
-    """An id derived from ``label`` that no record and no reserved word holds."""
+    """An id derived from ``label`` that no record and no reserved word holds.
+
+    The one rule for a new display's id: the Programmer's Add Display sends
+    a blank id unless the integrator typed one, and shows the id this picks,
+    so a second "Lobby" is ``lobby_2`` and a display named Status is
+    ``status_2`` rather than a refusal.
+    """
     base = slugify(label)
     did = base
     n = 2
