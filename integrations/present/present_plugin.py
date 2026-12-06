@@ -196,7 +196,7 @@ class PresentPlugin:
     PLUGIN_INFO = {
         "id": "present",
         "name": "Present",
-        "version": "0.7.9",
+        "version": "0.7.10",
         "author": "OpenAVC",
         "description": "Wireless presentation: share a laptop screen from the browser to the space's displays.",
         "category": "integration",
@@ -948,7 +948,8 @@ class PresentPlugin:
         if data is None:
             return None
         live = set()
-        for item in data.get("items", []):
+        # Go writes a list it never filled as null: read it as empty.
+        for item in data.get("items") or []:
             presenter = self._live_presenter(item)
             if presenter is not None:
                 live.add(presenter)

@@ -241,6 +241,12 @@ def _path_available(item):
     return bool(item.get("available", item.get("ready", False)))
 
 
+def _path_items(reply):
+    """The items of a paths/list reply, empty for no reply. Go writes a list
+    it never filled as null, so a null list reads as empty too."""
+    return (reply or {}).get("items") or []
+
+
 def _live_by_name(items):
     """path name -> whether it is serving, from a paths/list reply's items."""
     return {item["name"]: _path_available(item) for item in items if item.get("name")}
@@ -277,7 +283,7 @@ class VideoPanelPlugin:
     PLUGIN_INFO = {
         "id": "video_panel",
         "name": "Video Panel",
-        "version": "0.23.7",
+        "version": "0.23.8",
         "author": "OpenAVC",
         "description": "Show H.264 and H.265 video streams (IP cameras and other RTSP sources) on the panel.",
         "category": "integration",
@@ -982,8 +988,7 @@ class VideoPanelPlugin:
         await self.api.save_config(cfg)
 
     async def _live_status_map(self):
-        data = await self._api_get("/v3/paths/list")
-        return _live_by_name(data.get("items", [])) if data else {}
+        return _live_by_name(_path_items(await self._api_get("/v3/paths/list")))
 
     async def _publish_streams(self):
         await self._publish_stream_list()
@@ -1009,7 +1014,7 @@ class VideoPanelPlugin:
             await self.api.state_set("running", False)
             return
         await self.api.state_set("running", True)
-        items = data.get("items", []) or []
+        items = _path_items(data)
         live = _live_by_name(items)
         for s in self._streams:
             stream_id = s["stream_id"]

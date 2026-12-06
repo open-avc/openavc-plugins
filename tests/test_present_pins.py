@@ -1168,6 +1168,13 @@ async def test_scan_presenters_when_the_api_is_down():
     plugin._api_get = deprecated
     assert await plugin._scan_presenters() == {"old", "new"}
 
+    # Go writes a list it never filled as null: nobody presenting, not an error.
+    async def null_items(path):
+        return {"itemCount": 0, "items": None}
+
+    plugin._api_get = null_items
+    assert await plugin._scan_presenters() == set()
+
 
 def test_reserved_display_ids_hold_the_plugins_own_names():
     """The display rules sit apart from the routing value and the sidecar's

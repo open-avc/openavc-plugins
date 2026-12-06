@@ -534,11 +534,20 @@ def test_the_list_with_no_sidecar_answer_reads_every_stream_idle():
     assert _client(plugin).get("/streams").json()["streams"][0]["status"] == "idle"
 
 
-def test_the_list_route_does_not_survive_a_null_item_list():
-    plugin, _ = _plugin([_stream("a")])
+def test_the_list_route_reads_a_null_item_list_as_empty():
+    # Go writes a list it never filled as null; the poll already reads it as
+    # empty, and the list, an add and an edit read it the same way.
+    plugin, _ = _plugin([_stream("a"), _stream("b")])
     plugin.sidecar["answer"] = {"items": None}
-    with pytest.raises(TypeError):
-        _client(plugin).get("/streams")
+    client = _client(plugin)
+    r = client.get("/streams")
+    assert r.status_code == 200, r.text
+    assert [(s["stream_id"], s["status"]) for s in r.json()["streams"]] == [
+        ("a", "idle"), ("b", "idle")]
+    r = client.post("/streams", json={"name": "C", "rtsp_url": "rtsp://h/c", "codec_hint": "h264"})
+    assert (r.status_code, r.json()["status"]) == (200, "idle")
+    r = client.put("/streams/a", json={"name": "A", "rtsp_url": "rtsp://h/a", "codec_hint": "h264"})
+    assert (r.status_code, r.json()["status"]) == (200, "idle")
 
 
 def test_the_status_route():
