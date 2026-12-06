@@ -151,7 +151,7 @@ A capability is a declaration for the integrator to review before installing you
 | `network_listen` | Declares that the plugin listens on network ports; gates `mdns_browse(service_types, duration=5.0)` (LAN service discovery via the platform's mDNS listener; feature-detect with `getattr` — added in platform 0.16.0) and `PLUGIN_INFO["network_ports"]` (below) |
 | `usb_access` | Declares that the plugin opens USB devices itself (nothing checks it: the plugin uses its own library) |
 | `http_endpoints` | `register_router()` — mount HTTP routes under `/api/plugins/<id>/ext/*`; also gates `proxy_to()` (outbound requests) and `viewer_access()` (where a caller is, and what may be sent to them — added in platform 0.31.0; feature-detect with `getattr`) |
-| `guest_endpoints` | `register_guest_router()` — mount **unauthenticated** HTTP routes under `/api/plugins/<id>/guest/*`; also gates `mint_guest_token()`/`verify_guest_token()` and the PLUGIN_INFO `guest_alias` short route (added in platform 0.23.0; see HTTP Endpoints below) |
+| `guest_endpoints` | `register_guest_router()` — mount **unauthenticated** HTTP routes under `/api/plugins/<id>/guest/*`; also gates `mint_guest_token()`/`verify_guest_token()`, `guest_path()` (where guests reach the plugin; platform releases after 0.41.0, feature-detect with `getattr`) and the PLUGIN_INFO `guest_alias` short route (added in platform 0.23.0; see HTTP Endpoints below) |
 
 `state_write` and `variable_write` are independent. `state_write` lets a plugin write its own namespaced state (e.g., `plugin.my_plugin.connected`). `variable_write` lets a plugin write user variables (`var.*`) — shared room-logic state. Most plugins need only `state_write`. Declare `variable_write` only when the plugin explicitly contributes to user-variable state, e.g., a sensor reporting occupancy into `var.room_occupied` or a bridge mirroring an external system. A `var.*` key the plugin *creates* (one that didn't already exist) is removed on stop/uninstall; writing to a variable already declared in the project leaves it intact.
 
@@ -623,9 +623,27 @@ guest router is then *also* mounted at `/myshare/*` (a route defined as
 (`[a-z][a-z0-9_-]*`, max 32 chars); reserved platform paths (`api`, `panel`,
 `programmer`, `pair`, `setup`, ...) are refused at load. If two running
 plugins claim the same alias, the first one wins and the loser keeps its
-canonical `/guest/*` routes. Alias traffic gets the same rate-limit tier and
-401 accounting as the canonical routes. The Programmer IDE shows the alias as
-the plugin's "Guest URL". Added in platform 0.23.0.
+canonical `/guest/*` routes; the same goes for an alias one of the server's
+own routes already uses. The loser's page in the Programmer says the short
+address is not set up and gives the long one. Alias traffic gets the same
+rate-limit tier and 401 accounting as the canonical routes. The Programmer IDE
+shows the alias as the plugin's "Guest URL" (the long address while the short
+one is not set up). Added in platform 0.23.0.
+
+**Where guests reach you (`guest_path()`, requires: guest_endpoints).** A
+plugin that shows its guest address to people (on a display, in a QR code)
+asks `api.guest_path()` each time it shows it, rather than building
+`/<alias>` itself: it answers `/myshare` while the short address is set up,
+and `/api/plugins/my_plugin/guest` when another plugin or a server route
+already had `/myshare` when yours started. Inside `start()` it answers the
+short address, which the platform sets up right after `start()` returns.
+Platform releases after 0.41.0; a plugin that also runs on earlier releases
+feature-detects it:
+
+```python
+ask = getattr(api, "guest_path", None)
+path = ask() if callable(ask) else "/myshare"
+```
 
 ### 5.8 Connecting to Devices
 
