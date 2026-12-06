@@ -29,8 +29,8 @@
     "present": {
       "files": {
         "integrations/present/LICENSE": "b79a604c79149a5a0410abe01821c01b4f7dca598249ce91e8b957141012a926",
-        "integrations/present/README.md": "abe854445e7f336522377d793b78ec08a429351ed00915f1bcf66aaa84f17be3",
-        "integrations/present/display_records.py": "a4afee1b75175846f52e5cdc21001c71a157fc7bd34a151ec205a0402e856d53",
+        "integrations/present/README.md": "923e653e83dd73f84e6eba90a2206a631e71a374f53ae41065334abdf0a46748",
+        "integrations/present/display_records.py": "31d266dd68c198e53eebb66341dc7c608e15b2bf0c54800c792670c8ed2173af",
         "integrations/present/encoders.py": "8eb08c3f3e11683681a3126fdea7c9c5316575feb4ac5017ab162cb79e4fa242",
         "integrations/present/enum_outputs.ps1": "a9646fee2f56883a09c674400ee185f795b1d5d0a027c9fa152c691a76fa2587",
         "integrations/present/hostoutputs.py": "cda3fe37f70dad3968eea3bb74b589f83511642bb2b0eff6c0d06b7e6b39aaa6",
@@ -43,8 +43,8 @@
         "integrations/present/panel/display.css": "ae58056cd8e270024b479ccf006572f318405acfa6a3b3515b6263b0fd2c76c8",
         "integrations/present/panel/display.html": "74c971a0529923fa81f60a5629dcee72cc14d895faef2e4818216f2033e4074c",
         "integrations/present/panel/display.js": "c5348255ea2d3271bfd5a206f9991730312a819fa398585cdec799446acc3966",
-        "integrations/present/plugin.json": "6e962b06e564538d0032254cfe969ec97d5818387c5af4cb07d7657b96faced1",
-        "integrations/present/present_plugin.py": "c28c90dbbf97d7e2c192924b379cbbef70c2a94546900ed693a4bf0cf9995a92",
+        "integrations/present/plugin.json": "041bdbfbbbf68b815f060dc99b6e77fe8c48a26eec3fb078b0859aba9267abac",
+        "integrations/present/present_plugin.py": "33a53e05a38a5bdced9f29c3904dc77ed1b1577030b91cb7f8dba1938d27a336",
         "integrations/present/sidecar.py": "6106cdf5c11dcac2ba552a847b07684bb06ab6e5d419b8afeb2c32a108d448f4"
       }
     },
@@ -85,18 +85,18 @@
     "video_panel": {
       "files": {
         "integrations/video_panel/LICENSE": "b79a604c79149a5a0410abe01821c01b4f7dca598249ce91e8b957141012a926",
-        "integrations/video_panel/README.md": "b9de3e336b35980fa61477d50e3304df5215e562946f5ffc47e4342a4058ca69",
+        "integrations/video_panel/README.md": "bb9d3e88d9c9b7e8fe0b660c294d56ebf0ac8e609d16815e41af89b4100385a0",
         "integrations/video_panel/panel/hls.light.min.js": "839aa4ef944a01ed62b07f0f5deeb323732e8fc0e93f1d725c01e73dc2d615b1",
         "integrations/video_panel/panel/hls.light.min.js.LICENSE": "ca8773cf798c7ed997d4dd7c8e23c348699f8d5b7462636694cc14de6cda12db",
         "integrations/video_panel/panel/video_stream.css": "1cd83274d3b4ac754c46426c88f425e945430a6e219d43bd51e985dbd25e95fc",
         "integrations/video_panel/panel/video_stream.html": "84a4e946531f0aaf4d590d787c4b3eed21b20e11563c7a7c2c98932cd79cc4c9",
         "integrations/video_panel/panel/video_stream.js": "7572f830291de392dfe17912393a745435099a0268408b7c9f822c03ebd8e917",
-        "integrations/video_panel/plugin.json": "c39ed3b9be6a3aac21a14d574bbe55770924ef82b56598c9153f9ddb2ac98e2c",
+        "integrations/video_panel/plugin.json": "47e7002fdff2450afb134bce4e3ed2350bb85faf2d3ef64d064f41b781fb6870",
         "integrations/video_panel/preview_sources.py": "a750823f25d11c7944d0ca1fd7b6e37f573eb073ae8941135498e37fb4304231",
         "integrations/video_panel/sidecar.py": "880a5406ce21039a8c3d6f170354281eeb5e3329422d8336ad322fd4798c9874",
-        "integrations/video_panel/stream_records.py": "779272a3631506a108666630ddff6d77a63321c3c744cc74b75f90c31671d116",
+        "integrations/video_panel/stream_records.py": "e16e1701332adbe267465d910501c1a6d52106cc448dd3a39a60a55daa649edf",
         "integrations/video_panel/transcode.py": "93aa973202b67a2131321e96f328f39701a27b10b3b006088a8ed9f2ac7ca6be",
-        "integrations/video_panel/video_panel_plugin.py": "7eda9ea60d327efc86782a986e4c2a649c8f466fef673523ac3d8e397b71037e"
+        "integrations/video_panel/video_panel_plugin.py": "5736990680ebd8f6d6816842ab52a30dc41ab07714ad1e93a83a3fb46681ccd9"
       }
     }
   }
