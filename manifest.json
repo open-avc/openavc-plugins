@@ -85,18 +85,18 @@
     "video_panel": {
       "files": {
         "integrations/video_panel/LICENSE": "b79a604c79149a5a0410abe01821c01b4f7dca598249ce91e8b957141012a926",
-        "integrations/video_panel/README.md": "bb9d3e88d9c9b7e8fe0b660c294d56ebf0ac8e609d16815e41af89b4100385a0",
+        "integrations/video_panel/README.md": "c885fd14612cc5e5fe949d6b09ecc98865700dfc34cbc560a9e776759be4ca7f",
         "integrations/video_panel/panel/hls.light.min.js": "839aa4ef944a01ed62b07f0f5deeb323732e8fc0e93f1d725c01e73dc2d615b1",
         "integrations/video_panel/panel/hls.light.min.js.LICENSE": "ca8773cf798c7ed997d4dd7c8e23c348699f8d5b7462636694cc14de6cda12db",
         "integrations/video_panel/panel/video_stream.css": "1cd83274d3b4ac754c46426c88f425e945430a6e219d43bd51e985dbd25e95fc",
         "integrations/video_panel/panel/video_stream.html": "84a4e946531f0aaf4d590d787c4b3eed21b20e11563c7a7c2c98932cd79cc4c9",
         "integrations/video_panel/panel/video_stream.js": "7572f830291de392dfe17912393a745435099a0268408b7c9f822c03ebd8e917",
-        "integrations/video_panel/plugin.json": "47e7002fdff2450afb134bce4e3ed2350bb85faf2d3ef64d064f41b781fb6870",
+        "integrations/video_panel/plugin.json": "d75e3134594ec093b7b607de117b1640e971bd2029618fc41f93d8c26c674871",
         "integrations/video_panel/preview_sources.py": "a750823f25d11c7944d0ca1fd7b6e37f573eb073ae8941135498e37fb4304231",
         "integrations/video_panel/sidecar.py": "880a5406ce21039a8c3d6f170354281eeb5e3329422d8336ad322fd4798c9874",
         "integrations/video_panel/stream_records.py": "e16e1701332adbe267465d910501c1a6d52106cc448dd3a39a60a55daa649edf",
         "integrations/video_panel/transcode.py": "93aa973202b67a2131321e96f328f39701a27b10b3b006088a8ed9f2ac7ca6be",
-        "integrations/video_panel/video_panel_plugin.py": "5736990680ebd8f6d6816842ab52a30dc41ab07714ad1e93a83a3fb46681ccd9"
+        "integrations/video_panel/video_panel_plugin.py": "4ed8cf5044aca7e61303fff3fec00f73964daad5cd87b040e642dd1f06ed03da"
       }
     }
   }
