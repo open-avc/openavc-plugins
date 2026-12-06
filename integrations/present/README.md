@@ -52,9 +52,11 @@ plugin page, a macro step, a script, or a state key write.
   Displays are not affected.
 - **Network:** WebRTC media travels over **UDP port 8190** directly between
   browsers and the server. Stream displays are pulled from the server over
-  **TCP port 8554** (RTSP) or **UDP port 8899** (SRT). On a normal LAN this
-  works as-is; if the server has a firewall, allow inbound traffic on the
-  ports the space actually uses.
+  **TCP port 8554** (RTSP) or **UDP port 8899** (SRT). From OpenAVC 0.31.0 the
+  server opens all three in its own firewall while Present runs, where it has
+  the rights to (see the troubleshooting entries below). A firewall between
+  networks, such as one in front of a guest wireless network, needs inbound
+  traffic allowed on the ports the space actually uses.
 - Presenters need a **desktop** browser. No mobile browser can capture its
   screen — that is an iOS/Android platform restriction, not a browser setting.
 - Stream displays render their connect card server-side, which needs a
@@ -365,13 +367,19 @@ that presenter only; wrong guesses are rate-limited by the server.
 - **"Someone is already presenting as …":** Two guests picked the same name.
   The second one just needs a different name.
 - **Video connects but never appears on another device:** Make sure UDP port
-  8190 is open between the display's network and the server.
+  8190 is open between the display's network and the server. From OpenAVC
+  0.31.0 the server opens it in its own firewall where it has the rights to.
+  On Windows, a server installed as a service does; one run by hand from a
+  terminal does not, and logs the exact command to run as an administrator.
+  On Linux the rule is applied at the next service restart. On an older
+  OpenAVC, or where the server has no rights to the firewall, open it by hand.
 - **A display stays on the connect card while someone is sharing:** Check its
   Source — a pinned presenter who isn't sharing shows the card. Set it back
   to `Auto` to follow whoever presents.
 - **A decoder shows nothing on a stream display's URL:** Try the same URL in
   VLC from a PC on the decoder's network. If VLC fails too, check that TCP
-  8554 (RTSP) or UDP 8899 (SRT) is open to the server and that the URL
+  8554 (RTSP) or UDP 8899 (SRT) is open to the server (the server opens them
+  in its own firewall the same way as UDP 8190, above) and that the URL
   matches the plugin page exactly (the stream key changes when regenerated,
   and the display's encoder takes a few seconds to publish after the plugin
   starts). If VLC plays, the decoder needs its stream settings checked

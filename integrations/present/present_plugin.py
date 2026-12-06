@@ -196,13 +196,36 @@ class PresentPlugin:
     PLUGIN_INFO = {
         "id": "present",
         "name": "Present",
-        "version": "0.7.8",
+        "version": "0.7.9",
         "author": "OpenAVC",
         "description": "Wireless presentation: share a laptop screen from the browser to the space's displays.",
         "category": "integration",
         "license": "MIT",
         "platforms": ["win_x64", "linux_x64", "linux_arm64"],
         "min_openavc_version": "0.25.0",
+        # The sidecar's listeners that face the network (_render_config), so the
+        # platform opens them in the host firewall while this plugin runs and
+        # closes them when it is gone. A platform before 0.31.0 does not read
+        # this and leaves them to the administrator, as the README says; that
+        # is no reason to raise the floor. tests/test_mediamtx_ports.py fails
+        # when a listener is missing here.
+        "network_ports": [
+            {
+                "port": _WEBRTC_UDP_PORT,
+                "protocol": "udp",
+                "reason": "WebRTC video from presenters' laptops and to display devices",
+            },
+            {
+                "port": _RTSP_PORT,
+                "protocol": "tcp",
+                "reason": "RTSP stream-display output pulled by hardware decoders",
+            },
+            {
+                "port": _SRT_PORT,
+                "protocol": "udp",
+                "reason": "SRT stream-display output pulled by hardware decoders",
+            },
+        ],
         "capabilities": [
             "state_read",
             "state_write",

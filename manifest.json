@@ -29,7 +29,7 @@
     "present": {
       "files": {
         "integrations/present/LICENSE": "b79a604c79149a5a0410abe01821c01b4f7dca598249ce91e8b957141012a926",
-        "integrations/present/README.md": "923e653e83dd73f84e6eba90a2206a631e71a374f53ae41065334abdf0a46748",
+        "integrations/present/README.md": "59c6eb6c5e53f55d381a557dc196bb83a1725644569f814a4f91a7f628dc2f4f",
         "integrations/present/display_records.py": "31d266dd68c198e53eebb66341dc7c608e15b2bf0c54800c792670c8ed2173af",
         "integrations/present/encoders.py": "8eb08c3f3e11683681a3126fdea7c9c5316575feb4ac5017ab162cb79e4fa242",
         "integrations/present/enum_outputs.ps1": "a9646fee2f56883a09c674400ee185f795b1d5d0a027c9fa152c691a76fa2587",
@@ -43,8 +43,8 @@
         "integrations/present/panel/display.css": "ae58056cd8e270024b479ccf006572f318405acfa6a3b3515b6263b0fd2c76c8",
         "integrations/present/panel/display.html": "74c971a0529923fa81f60a5629dcee72cc14d895faef2e4818216f2033e4074c",
         "integrations/present/panel/display.js": "c5348255ea2d3271bfd5a206f9991730312a819fa398585cdec799446acc3966",
-        "integrations/present/plugin.json": "bc297a25374de9a83d1931eb0dbcbc0d47d1b1f15d7ffd2f3748b169181f8ac5",
-        "integrations/present/present_plugin.py": "088af0a11105e8b255fd6945fa8e825998e869a72d7f86d0986df16cd4630cdb",
+        "integrations/present/plugin.json": "ff87722a36cf7ebbe62f1f80bd083ffe664d0f721b048cac1a2130b903f71d0c",
+        "integrations/present/present_plugin.py": "94eb07cd4637cacb5f11b61a86c6535204e16d0c97a4835b199df017a4896373",
         "integrations/present/sidecar.py": "6106cdf5c11dcac2ba552a847b07684bb06ab6e5d419b8afeb2c32a108d448f4"
       }
     },
