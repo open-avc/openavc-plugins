@@ -202,6 +202,36 @@ def test_what_names_no_device_is_not_read():
     assert _places(config, "projector") == []
 
 
+def test_a_key_names_each_state_key_it_draws_from():
+    key = {
+        "index": 0,
+        "label_source": "device.projector.input",
+        "bindings": {
+            "press": [{"action": "macro", "macro": "lights_on", "mode": "toggle",
+                       "toggle_key": "var.lights", "toggle_value": "on"}],
+            "feedback": {"key": "device.projector.power"},
+            "visible_when": {"key": "var.mode", "operator": "eq", "value": "present"},
+        },
+    }
+    assert [(ref["type"], ref["value"]) for ref in config_references({"buttons": [key]})] == [
+        ("macro_ref", "lights_on"),
+        ("state_key", "device.projector.input"),
+        ("state_key", "device.projector.power"),
+        ("state_key", "var.lights"),
+        ("state_key", "device.projector.presence"),
+        ("state_key", "var.mode"),
+    ]
+
+
+def test_a_key_a_locked_key_shadows_draws_nothing():
+    config = {
+        "global_buttons": [{"index": 0, "bindings": {"feedback": {"key": "var.locked"}}}],
+        "buttons": [{"index": 0, "bindings": {"feedback": {"key": "device.projector.power"}}}],
+    }
+    assert _places(config, "device.projector.power") == []
+    assert _places(config, "var.locked") == ["Key 1, on every page"]
+
+
 def test_the_platform_reads_the_decks_answer():
     try:
         from openavc.core.plugin_config import ConfigReference
@@ -239,13 +269,17 @@ def test_a_device_delete_on_the_platform_lists_the_keys_that_send_to_it():
         project = ProjectConfig.model_validate({
             "project": {"id": "p", "name": "P"},
             "plugins": {plugin_id: {"enabled": False, "config": {
-                "buttons": [_key(0, _command("projector"), _command("projector", "input_hdmi1"))],
+                "buttons": [
+                    _key(0, _command("projector"), _command("projector", "input_hdmi1")),
+                    {"index": 1, "page": 1, "bindings": {"feedback": {"key": "device.projector.power"}}},
+                ],
                 "dials": [{"index": 1, "cw": _command("projector10")}],
             }}},
         })
         name = StreamDeckPlugin.PLUGIN_INFO["name"]
         assert [ref.message for ref in find_device_references(project, "projector")] == [
             f'Plugin "{name}": Page 1, Key 1',
+            f'Plugin "{name}": Page 2, Key 2',
         ]
     finally:
         unregister_plugin_class(plugin_id)

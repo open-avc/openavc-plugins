@@ -1,13 +1,16 @@
-"""The macros a deck's config runs and the devices it sends commands to,
-where a person finds each one.
+"""The macros a deck's config runs, the devices it sends commands to and the
+state keys its keys draw from, where a person finds each one.
 
 Before a macro or a device is deleted, OpenAVC lists what still uses it. A
 deck's keys sit in a layout no settings schema describes, so OpenAVC asks the
 plugin class's ``config_references(config)``, and this answers it: one entry
-for each macro a key, a locked key, a dial or a touch strip zone runs, and
-each device it sends a command to, in the shared layout and in each deck's
-own (``decks``, named by ``deck_names``, else its serial), placed in the
-Stream Deck view's words ("Page 2, Key 5").
+for each macro a key, a locked key, a dial or a touch strip zone runs, each
+device it sends a command to, and each state key a key draws from
+(``watch_keys.button_keys``: its live sources, its feedback and toggle keys,
+the presence key of each device those report from, and what its
+``visible_when`` reads), in the shared layout and in each deck's own
+(``decks``, named by ``deck_names``, else its serial), placed in the Stream
+Deck view's words ("Page 2, Key 5").
 
 Each place runs what the deck runs there. A key runs what its press, its Off
 and its Long Press run, each only when its mode sends it
@@ -17,22 +20,24 @@ nothing (``key_entries.page_buttons``). A dial runs each gesture it takes
 key, a dial or a page is numbered as the deck numbers it
 (``key_entries.slot_number``), and one on no key, dial or page runs nothing
 (as the config check says). A place names each macro and each device once,
-in the order its actions run.
+in the order its actions run, then each state key once.
 """
 
 from .dials import DIAL_ACTIONS, ZONE_ACTIONS
 from .key_entries import action_list, entry_index, entry_page, global_buttons, objects, page_buttons
 from .key_press import actions_run, device_named, macro_named
+from .watch_keys import button_keys
 
-#: The field types OpenAVC reads a macro and a device under.
+#: The field types OpenAVC reads a macro, a device and a state key under.
 MACRO_REF = "macro_ref"
 DEVICE_REF = "device_ref"
+STATE_KEY = "state_key"
 
 
 def config_references(config):
-    """Each macro ``config`` runs and each device it sends commands to, as
-    ``{"type", "value", "where"}``: the shared layout's places, then each
-    deck's own layout's."""
+    """Each macro ``config`` runs, each device it sends commands to and each
+    state key its keys draw from, as ``{"type", "value", "where"}``: the
+    shared layout's places, then each deck's own layout's."""
     if not isinstance(config, dict):
         return []
     refs = _layout_references(config, "")
@@ -48,29 +53,32 @@ def config_references(config):
 def _layout_references(cfg, deck):
     """What one layout runs: its keys page by page as written, its locked
     keys, its dials, then its touch strip zones."""
-    places = [
-        (_key_place(cfg, entry), actions_run(entry.get("bindings"))) for entry in page_buttons(cfg)
+    places = [(_key_place(cfg, entry), *_key_uses(entry)) for entry in page_buttons(cfg)]
+    places += [
+        (_slot_place("Key", entry, ", on every page"), *_key_uses(entry)) for entry in global_buttons(cfg)
     ]
     places += [
-        (_slot_place("Key", entry, ", on every page"), actions_run(entry.get("bindings")))
-        for entry in global_buttons(cfg)
+        (_slot_place("Dial", dial), _run_by(dial, DIAL_ACTIONS), []) for dial in objects(cfg.get("dials"))
     ]
     places += [
-        (_slot_place("Dial", dial), _run_by(dial, DIAL_ACTIONS)) for dial in objects(cfg.get("dials"))
-    ]
-    places += [
-        (f"Touch strip, Zone {i + 1}", _run_by(zone, ZONE_ACTIONS)) for i, zone in enumerate(_zones(cfg))
+        (f"Touch strip, Zone {i + 1}", _run_by(zone, ZONE_ACTIONS), []) for i, zone in enumerate(_zones(cfg))
     ]
     return [
         {"type": kind, "value": value, "where": f"{deck}{place}"}
-        for place, actions in places if place is not None
-        for kind, value in dict.fromkeys(_names(actions))
+        for place, actions, keys in places if place is not None
+        for kind, value in dict.fromkeys(_names(actions, keys))
     ]
 
 
-def _names(actions):
-    """What each action names, in order: a macro it runs, a device it sends
-    a command to."""
+def _key_uses(entry):
+    """A key entry's actions, as a press runs them, and the state keys it
+    draws from."""
+    return actions_run(entry.get("bindings")), button_keys(entry)
+
+
+def _names(actions, keys):
+    """What each action names, in order (a macro it runs, a device it sends
+    a command to), then each state key read."""
     for action in actions:
         macro = macro_named(action)
         if macro is not None:
@@ -78,6 +86,9 @@ def _names(actions):
         device = device_named(action)
         if device is not None:
             yield DEVICE_REF, device
+    for key in keys:
+        if isinstance(key, str) and key:
+            yield STATE_KEY, key
 
 
 def _key_place(cfg, entry):

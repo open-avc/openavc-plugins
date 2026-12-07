@@ -862,8 +862,8 @@ class WeatherPlugin:
         settings. Keep it synchronous, quick and side-effect free, and name
         only what the plugin really runs. An entry with no value or no place
         is skipped; a raise, or anything other than a list, names nothing and
-        is logged. Optional: older OpenAVC never calls it, and 0.41.0 reads
-        only its macros, so it raises no `min_openavc_version`.
+        is logged. Optional: older OpenAVC never calls it, so it raises no
+        `min_openavc_version`.
         """
         return [
             {"type": "macro_ref", "value": rule["macro"], "where": f"Rule {i + 1}"}
