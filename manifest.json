@@ -31,7 +31,7 @@
         "integrations/present/LICENSE": "b79a604c79149a5a0410abe01821c01b4f7dca598249ce91e8b957141012a926",
         "integrations/present/README.md": "c2a6d80257ecc4ace2ec22a3c87c1dfdbfb222cf08a8d4a7764314fa278e9b87",
         "integrations/present/child_record.py": "546f971e65851d199f69f094cedb97bb88c8c8bc39f842a15fe7dff8defa1b35",
-        "integrations/present/display_records.py": "31d266dd68c198e53eebb66341dc7c608e15b2bf0c54800c792670c8ed2173af",
+        "integrations/present/display_records.py": "1aa90a62d52695115066f68a40a6213ffaa66c5dc5cefb844c3dc75667fba12c",
         "integrations/present/encoders.py": "8eb08c3f3e11683681a3126fdea7c9c5316575feb4ac5017ab162cb79e4fa242",
         "integrations/present/enum_outputs.ps1": "a9646fee2f56883a09c674400ee185f795b1d5d0a027c9fa152c691a76fa2587",
         "integrations/present/hostoutputs.py": "cda3fe37f70dad3968eea3bb74b589f83511642bb2b0eff6c0d06b7e6b39aaa6",
@@ -44,8 +44,8 @@
         "integrations/present/panel/display.css": "ae58056cd8e270024b479ccf006572f318405acfa6a3b3515b6263b0fd2c76c8",
         "integrations/present/panel/display.html": "74c971a0529923fa81f60a5629dcee72cc14d895faef2e4818216f2033e4074c",
         "integrations/present/panel/display.js": "c5348255ea2d3271bfd5a206f9991730312a819fa398585cdec799446acc3966",
-        "integrations/present/plugin.json": "7bba22b64a14f593af9f80308e38d30d9b42143137c100760b00543b35d331a8",
-        "integrations/present/present_plugin.py": "d80c79687939f9a1a49dd5adc5403b235a0be72d4a413f5b80c885add71c04ca",
+        "integrations/present/plugin.json": "94b6cff77a1689efb2cb9dcadc8f58d09360a87cdbaf71959003be97adc08875",
+        "integrations/present/present_plugin.py": "aeb68fc8b32ebf090ab6da8d7d737c6aca85430358dee6587e5a0a9498c9e318",
         "integrations/present/sidecar.py": "98d060d31c426dde8322686839048cc6501bb0f9dfa8dca8901d17b1c9a907c1"
       }
     },
@@ -73,12 +73,12 @@
         "control_surfaces/streamdeck/macro_marks.py": "2bcdf33a8626defea4a088036b1fd2b445f7c4735bde6adeb8fddc421c5f001e",
         "control_surfaces/streamdeck/net_deck.py": "bc8b366f9a2edf9ac7659af96c7085fa38610c796378fe00e6ea8c5774698a38",
         "control_surfaces/streamdeck/pages.py": "4b9dd043afd244ab1b70d290dd70c80500ec4849984c67228f8d79095ff71650",
-        "control_surfaces/streamdeck/plugin.json": "a923c7e10ea61617d892220f60f621f3f56859d57ed30a28a268db082dbec41e",
+        "control_surfaces/streamdeck/plugin.json": "8a8c3acccb1b49254e134709d0d65425d82a45b6e70d3989eee8ae41c3e9a8a1",
         "control_surfaces/streamdeck/press_timing.py": "6afef1fc6fa36f9cc51fe5277ae82edf99fbed3072fb49b32583438e425438c3",
         "control_surfaces/streamdeck/reading_offline.py": "2c5d2d1b6fa1247b677712bf90ed41dbd8b0b8607bcfca39094894ec14d290ab",
         "control_surfaces/streamdeck/references.py": "064256fbe0de9268058e7a547602433ca8510d827274cb4cf3ef669738d96395",
         "control_surfaces/streamdeck/screens.py": "1115573dd87962a406c3fe26bc0a10e935938eda075cfc2d91cee1139ccfff88",
-        "control_surfaces/streamdeck/streamdeck_plugin.py": "e4ab69dcbb33e39d75df50eb1c64b4ce5f35356099f01fa67762b6c05aee6a8e",
+        "control_surfaces/streamdeck/streamdeck_plugin.py": "2c08512d6d0705c3fac84e9b927b12564ca64cd927fa5234fd9f548c5ab7c23d",
         "control_surfaces/streamdeck/virtual_deck.py": "61e9cd9663a73eb1c7068ea0d7d8ce67718f0fa696f24617358db6bbb4a39aef",
         "control_surfaces/streamdeck/watch_keys.py": "11954d07136b96f7e8d4aca546861af2d2f2afa19dba07f0a4799f8f6c8c46a5"
       }
