@@ -1,11 +1,13 @@
-"""The macros a deck's config runs, for OpenAVC's delete check.
+"""The macros a deck's config runs and the devices it sends commands to, for
+OpenAVC's delete check.
 
-Before a macro is deleted, OpenAVC lists what still runs it, a plugin's
-settings included. A deck's keys sit in a layout no settings schema
+Before a macro or a device is deleted, OpenAVC lists what still uses it, a
+plugin's settings included. A deck's keys sit in a layout no settings schema
 describes, so OpenAVC asks the plugin class's ``config_references`` for them
 (``control_surfaces/streamdeck/references.py``): one entry for each macro a
-key, a locked key, a dial or a touch strip zone runs, placed the way the
-Stream Deck view names it. A place lists only what the deck runs there.
+key, a locked key, a dial or a touch strip zone runs, and each device it
+sends a command to, placed the way the Stream Deck view names it. A place
+lists only what the deck runs there.
 
 The last test hands the plugin class to OpenAVC's own reader
 (``core/plugin_config.config_references``) from the checkout beside this
@@ -39,6 +41,10 @@ def _key(index, *actions, page=None, **press):
     if page is not None:
         entry["page"] = page
     return entry
+
+
+def _command(device_id, command="power_on"):
+    return {"action": "device.command", "device": device_id, "command": command}
 
 
 def _places(config, macro_id="lights_on"):
@@ -150,6 +156,52 @@ def test_what_names_no_macro_is_not_read():
     assert config_references(["not a config"]) == []
 
 
+def test_a_key_names_the_device_its_command_goes_to():
+    refs = config_references({"buttons": [_key(0, _command("projector"))]})
+    assert refs == [{"type": "device_ref", "value": "projector", "where": "Page 1, Key 1"}]
+
+
+def test_a_place_names_each_macro_and_device_once_in_the_order_its_actions_run():
+    config = {"buttons": [_key(
+        0, _command("projector"), _macro("lights_on"), _command("projector", "input_hdmi1"),
+        _command("screen"),
+    )]}
+    assert [(ref["type"], ref["value"]) for ref in config_references(config)] == [
+        ("device_ref", "projector"), ("macro_ref", "lights_on"), ("device_ref", "screen"),
+    ]
+
+
+def test_a_devices_off_or_long_press_counts_only_when_the_keys_mode_sends_it():
+    toggle = _key(0, _macro("evening"), mode="toggle", toggle_key="var.lights",
+                  toggle_value="on", off_action=_command("projector"))
+    tap = _key(1, _macro("evening"), off_action=_command("projector"))
+    tap_hold = _key(2, _macro("evening"), mode="tap_hold", hold_action=_command("projector"))
+    assert _places({"buttons": [toggle, tap, tap_hold]}, "projector") == ["Page 1, Key 1", "Page 1, Key 3"]
+
+
+def test_a_dial_a_zone_and_a_locked_key_name_the_devices_they_send_to():
+    config = {
+        "global_buttons": [_key(1, _command("projector"))],
+        "dials": [{"index": 0, "pressed_cw": [_command("projector", "volume_up")]}],
+        "touchscreen": {"zones": [{"long_touch": _command("projector")}]},
+        "deck_names": {"AL12": "Lectern"},
+        "decks": {"AL12": {"buttons": [_key(0, _command("projector"))]}},
+    }
+    assert _places(config, "projector") == [
+        "Key 2, on every page", "Dial 1", "Touch strip, Zone 1", "Lectern: Page 1, Key 1",
+    ]
+
+
+def test_what_names_no_device_is_not_read():
+    config = {"buttons": [
+        _key(0, {"action": "device.command", "device": "", "command": "power_on"}),
+        _key(1, {"action": "device.command", "device": 3, "command": "power_on"}),
+        _key(2, {"action": "state.set", "key": "var.projector", "device": "projector"}),
+        _key(3, {"action": "macro", "macro": "lights_on", "device": "projector"}),
+    ]}
+    assert _places(config, "projector") == []
+
+
 def test_the_platform_reads_the_decks_answer():
     try:
         from openavc.core.plugin_config import ConfigReference
@@ -166,6 +218,34 @@ def test_the_platform_reads_the_decks_answer():
         assert platform_references(plugin_id, config) == [
             ConfigReference("macro_ref", "lights_on", "Page 1, Key 1"),
             ConfigReference("macro_ref", "evening", "Dial 1"),
+        ]
+    finally:
+        unregister_plugin_class(plugin_id)
+
+
+def test_a_device_delete_on_the_platform_lists_the_keys_that_send_to_it():
+    try:
+        from openavc.core.device_references import find_device_references
+        from openavc.core.plugin_config import project_config_references  # noqa: F401
+        from openavc.core.plugin_loader import register_plugin_class, unregister_plugin_class
+        from openavc.core.project_loader import ProjectConfig
+    except ImportError as exc:
+        pytest.skip(f"needs an OpenAVC checkout whose device walk reads plugin settings: {exc}")
+    from control_surfaces.streamdeck.streamdeck_plugin import StreamDeckPlugin
+
+    plugin_id = StreamDeckPlugin.PLUGIN_INFO["id"]
+    register_plugin_class(StreamDeckPlugin)
+    try:
+        project = ProjectConfig.model_validate({
+            "project": {"id": "p", "name": "P"},
+            "plugins": {plugin_id: {"enabled": False, "config": {
+                "buttons": [_key(0, _command("projector"), _command("projector", "input_hdmi1"))],
+                "dials": [{"index": 1, "cw": _command("projector10")}],
+            }}},
+        })
+        name = StreamDeckPlugin.PLUGIN_INFO["name"]
+        assert [ref.message for ref in find_device_references(project, "projector")] == [
+            f'Plugin "{name}": Page 1, Key 1',
         ]
     finally:
         unregister_plugin_class(plugin_id)

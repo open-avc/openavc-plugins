@@ -295,9 +295,9 @@ CONFIG_SCHEMA = {
 }
 ```
 
-### Settings that name a macro
+### Settings that name a macro or a device
 
-Before a macro is deleted, OpenAVC lists what still runs it, and a plugin's settings are part of that list (platform releases after 0.41.0). A `macro_ref` field with a macro chosen is listed under its label, at the top level, in a `group` (`"Connection, When Lost"`) or as a `mapping_list` column (`"Inbound, row 2, Macro"`). A field its `visible_when` hides is not listed: the settings form keeps a hidden field's value, and the plugin should act only on what the form shows. A layout no schema describes (a control surface's keys) names its macros through the optional `config_references` class method (section 6).
+Before a macro or a device is deleted, OpenAVC lists what still uses it, and a plugin's settings are part of that list (platform releases after 0.41.0). A `macro_ref` field with a macro chosen, a `device_ref` field with a device chosen, and a `state_key` field holding one of a device's keys (`device.<id>.<property>`) are listed under their label, at the top level, in a `group` (`"Connection, When Lost"`) or as a `mapping_list` column (`"Inbound, row 2, Macro"`). A `command_ref` field names a command, not its device: the `device_ref` beside it is the one a device delete lists. A field its `visible_when` hides is not listed: the settings form keeps a hidden field's value, and the plugin should act only on what the form shows. A layout no schema describes (a control surface's keys) names its macros, devices and state keys through the optional `config_references` class method (section 6).
 
 ### Groups and Required Settings
 
@@ -847,20 +847,23 @@ class WeatherPlugin:
 
     @classmethod
     def config_references(cls, config):
-        """Optional. Name each macro a layout no CONFIG_SCHEMA describes runs.
+        """Optional. Name each macro, device and state key a layout no
+        CONFIG_SCHEMA describes uses.
 
-        Before a macro is deleted, OpenAVC lists what still runs it: a
-        `macro_ref` settings field is read for you, and this names the rest
-        (a control surface's keys). Return one entry per place a macro runs:
-        {"type": "macro_ref", "value": <macro id>, "where": <the place, in
-        your plugin's own words>}. The list reads "Plugin "<name>": <where>".
-        OpenAVC calls it on the class, whether or not the plugin is running,
-        each time a macro is deleted, with a copy of the saved settings. Keep
-        it synchronous, quick and side-effect free, and name only what the
-        plugin really runs. An entry with no macro or no place is skipped; a
-        raise, or anything other than a list, names nothing and is logged.
-        Optional: older OpenAVC never calls it, so it raises no
-        `min_openavc_version`.
+        Before a macro or a device is deleted, OpenAVC lists what still uses
+        it: a `macro_ref`, `device_ref` or `state_key` settings field is read
+        for you, and this names the rest (a control surface's keys). Return
+        one entry per place and part: {"type": "macro_ref" | "device_ref" |
+        "state_key", "value": <macro id, device id or state key>, "where":
+        <the place, in your plugin's own words>}. The list reads
+        "Plugin "<name>": <where>", once per place for a device. OpenAVC
+        calls it on the class, whether or not the plugin is running, each
+        time a macro or a device is deleted, with a copy of the saved
+        settings. Keep it synchronous, quick and side-effect free, and name
+        only what the plugin really runs. An entry with no value or no place
+        is skipped; a raise, or anything other than a list, names nothing and
+        is logged. Optional: older OpenAVC never calls it, and 0.41.0 reads
+        only its macros, so it raises no `min_openavc_version`.
         """
         return [
             {"type": "macro_ref", "value": rule["macro"], "where": f"Rule {i + 1}"}

@@ -70,7 +70,7 @@ On OpenAVC 0.37.2 and later, a config written by automation or the AI assistant 
    - **More** -- visibility conditions and the Arrange tools (copy, paste, move, swap).
 3. Use the **page tabs** above the picture to work across pages; **+** adds one.
 
-When you delete a macro in the Programmer, the delete lists each key, dial and touchscreen zone that runs it, such as "Plugin "Elgato Stream Deck": Lights, Key 5", so you can point them at another macro (OpenAVC releases after 0.41.0).
+When you delete a macro in the Programmer, the delete lists each key, dial and touchscreen zone that runs it, such as "Plugin "Elgato Stream Deck": Lights, Key 5", so you can point them at another macro. Deleting a device lists each one that sends it a command the same way (OpenAVC releases after 0.41.0).
 
 ### Locked Keys
 

@@ -30,10 +30,12 @@ deck does both itself, so this module is its copy of both, for a key's
   press instead (``runs_itself``; a touch panel runs nothing there), which
   the config check says. An entry with no action of its own (a first entry
   that holds only the press's settings) runs nothing.
-- **The macros a press runs** (``macros_run``): those its press, its Off
-  and its Long Press run, each only when the key's mode sends it, each named
-  as text; a key is marked while one runs (watch_keys.macro_keys), as a
-  panel marks a button busy.
+- **The actions a press runs** (``actions_run``): those its press, its Off
+  and its Long Press run, each only when the key's mode sends it. The macros
+  among them (``macros_run``), each named as text, mark the key while one
+  runs (watch_keys.macro_keys), as a panel marks a button busy; they and the
+  devices the key sends commands to (``device_named``) are what OpenAVC's
+  delete check lists the key for (references.py).
 
 The plugin's tests hold all of it to OpenAVC's own rules over a case file
 (``tests/test_streamdeck_presses_as_the_panel.py``), the deck's own readings
@@ -157,21 +159,37 @@ def runs(bindings, interaction):
     return [_entry_at(press, at)[field]]
 
 
+def _named(action, kind, field):
+    """The id an action of ``kind`` names in ``field``, as text (a number
+    names none); None for any other action."""
+    value = action.get(field)
+    return value if action.get("action") == kind and isinstance(value, str) and value else None
+
+
 def macro_named(action):
     """The macro an action runs: a macro action naming its macro as text (a
     number names none); None for any other action."""
-    macro = action.get("macro")
-    return macro if action.get("action") == "macro" and isinstance(macro, str) and macro else None
+    return _named(action, "macro", "macro")
 
 
-def macros_run(bindings):
-    """The macros a press of a key runs, in order: what its press, its Off
-    and its Long Press run, each only when the key's mode sends it, each a
-    macro action naming its macro as text (a number names none)."""
+def device_named(action):
+    """The device an action sends a command to: a device.command action
+    naming its device as text; None for any other action."""
+    return _named(action, "device.command", "device")
+
+
+def actions_run(bindings):
+    """The actions a press of a key runs, in order: what its press, its Off
+    and its Long Press run, each only when the key's mode sends it."""
     return [
-        macro
+        action
         for interaction in (PRESS, TOGGLE_OFF, HOLD)
         if sends(bindings, interaction)
         for action in runs(bindings, interaction)
-        if (macro := macro_named(action)) is not None
     ]
+
+
+def macros_run(bindings):
+    """The macros a press of a key runs, in order (``actions_run``), each a
+    macro action naming its macro as text (a number names none)."""
+    return [macro for action in actions_run(bindings) if (macro := macro_named(action)) is not None]
