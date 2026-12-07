@@ -1713,20 +1713,16 @@ class StreamDeckPlugin:
     async def _run_navigate(self, session, action_binding, source):
         """Change the deck's page: one step for the next- or previous-page
         word, else to the page the value names (pages.py); a value that
-        names no page does nothing. A TypeError or ValueError raised while
-        changing to a named page is dropped here; a step lets it through."""
+        names no page does nothing. A failure is logged, never raised."""
         page = action_binding.get("page", "")
         step = page_step(page)
-        if step is not None:
-            await self._change_page(session, session.current_page + step)
-            return
-        number = page_number(page)
-        if number is None:
+        target = session.current_page + step if step is not None else page_number(page)
+        if target is None:
             return
         try:
-            await self._change_page(session, number)
-        except (TypeError, ValueError):
-            pass
+            await self._change_page(session, target)
+        except Exception as e:
+            self.api.log(f"Error changing page from {source}: {e}", level="error")
 
     async def _run_macro(self, session, action_binding, source):
         """Run the binding's macro; a failure is logged, never raised."""

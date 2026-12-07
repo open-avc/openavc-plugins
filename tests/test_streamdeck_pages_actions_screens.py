@@ -291,25 +291,15 @@ async def test_navigate_to_something_that_is_not_a_page_does_nothing():
 
 
 @pytest.mark.asyncio
-async def test_a_numeric_navigate_swallows_a_type_or_value_error_from_the_page_change():
-    calls, logs = await _navigate(2, raise_on={"_change_page": ValueError("bad")})
-    assert calls == [("_change_page", 2)] and logs == []
-    calls, logs = await _navigate("3", raise_on={"_change_page": TypeError("bad")})
-    assert calls == [("_change_page", 3)] and logs == []
-
-
-@pytest.mark.asyncio
-async def test_a_relative_navigate_lets_the_same_error_through():
-    with pytest.raises(ValueError):
-        await _navigate("__next_page__", raise_on={"_change_page": ValueError("bad")})
-    with pytest.raises(TypeError):
-        await _navigate("__prev_page__", raise_on={"_change_page": TypeError("bad")})
-
-
-@pytest.mark.asyncio
-async def test_a_numeric_navigate_lets_any_other_error_through():
-    with pytest.raises(RuntimeError):
-        await _navigate(2, raise_on={"_change_page": RuntimeError("bad")})
+async def test_a_failed_page_change_is_logged_once_at_error_by_either_navigate_form():
+    # A page change that fails (a key that will not draw during the redraw,
+    # for one) is reported the way a failed macro or command is, whichever
+    # way the navigate names its page, and whatever it raised.
+    for page, target in ((2, 2), ("3", 3), ("__next_page__", 2), ("__prev_page__", 0)):
+        for error in (ValueError("bad"), TypeError("bad"), RuntimeError("bad")):
+            calls, logs = await _navigate(page, raise_on={"_change_page": error})
+            assert calls == [("_change_page", target)], (page, error)
+            assert logs == [("error", "Error changing page from key 3: bad")], (page, error)
 
 
 @pytest.mark.asyncio
