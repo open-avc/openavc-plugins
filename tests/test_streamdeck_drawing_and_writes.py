@@ -682,32 +682,59 @@ async def test_without_pillow_a_flashed_lcd_key_only_redraws(monkeypatch, no_sle
     assert calls == [("render", 0), ("render", 0)]
 
 
-@pytest.mark.asyncio
-async def test_identify_flashes_every_key_three_times_then_redraws(pil, no_sleep):
+def _identify_rig(deck):
+    """A plugin whose Live View mirror, touch-key colors and page redraw are
+    recorded, around the real key image write."""
     plugin, state, logs = _plugin()
-    deck = _Deck(keys=2, touch_keys=1, key_size=(60, 40))
     session = _session(plugin, deck)
-    colors, rendered = [], []
+    seen = {"mirrored": [], "colors": [], "rendered": []}
+
+    def _mirror(session_, item, image):
+        seen["mirrored"].append((item, image.size, set(_pixels(image))))
 
     def _color(session_, index, color):
-        colors.append((index, color))
+        seen["colors"].append((index, color))
 
     async def _render_all(session_):
-        rendered.append(session_)
+        seen["rendered"].append(session_)
 
+    plugin._mirror = _mirror
     plugin._apply_key_color = _color
     plugin._render_all_buttons = _render_all
+    return plugin, session, logs, seen
+
+
+@pytest.mark.asyncio
+async def test_identify_flashes_every_key_three_times_in_the_live_view_too_then_redraws(pil, no_sleep):
+    deck = _Deck(keys=2, touch_keys=1, key_size=(60, 40))
+    plugin, session, logs, seen = _identify_rig(deck)
     await plugin._identify_deck(session)
-    assert [(kind, size) for kind, size, _ in _Helper.converted] == [("key", (60, 40))]
-    assert set(_pixels(_Helper.converted[0][2])) == {(255, 255, 255)}
-    white, dark = b"\x01\x02\x03", b"\x00\x00\x00"
-    one_flash = [("lock",), ("key", 0, white), ("key", 1, white),
-                 ("lock",), ("key", 0, dark), ("key", 1, dark)]
-    assert deck.sent == one_flash * 3
-    assert colors == [(2, "#ffffff"), (2, "#000000")] * 3
+    white, black = {(255, 255, 255)}, {(0, 0, 0)}
+    one_flash = [("key_0", (60, 40), white), ("key_1", (60, 40), white),
+                 ("key_0", (60, 40), black), ("key_1", (60, 40), black)]
+    assert seen["mirrored"] == one_flash * 3
+    native = b"\x01\x02\x03"
+    assert deck.sent == [("lock",), ("key", 0, native), ("lock",), ("key", 1, native)] * 6
+    assert [set(_pixels(img)) for _kind, _size, img in _Helper.converted] == [white, white, black, black] * 3
+    assert seen["colors"] == [(2, "#ffffff"), (2, "#000000")] * 3
     assert no_sleep == [0.3] * 6
-    assert rendered == [session]
+    assert seen["rendered"] == [session]
     assert logs == [("info", "Identifying Stream Deck SN1 (flashing all buttons)")]
+
+
+@pytest.mark.asyncio
+async def test_identify_logs_a_refused_key_write_and_carries_on(pil, no_sleep):
+    deck = _Deck(keys=1, touch_keys=0)
+
+    def _refuse(key, image):
+        raise OSError("gone")
+
+    deck.set_key_image = _refuse
+    plugin, session, logs, seen = _identify_rig(deck)
+    await plugin._identify_deck(session)
+    assert logs == [("info", "Identifying Stream Deck SN1 (flashing all buttons)")] + [
+        ("debug", "Error setting key 0 image: gone")] * 6
+    assert seen["rendered"] == [session]
 
 
 @pytest.mark.asyncio

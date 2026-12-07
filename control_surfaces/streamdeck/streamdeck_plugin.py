@@ -3029,38 +3029,30 @@ class StreamDeckPlugin:
             await self._identify_deck(session)
 
     async def _identify_deck(self, session):
-        """Flash a deck's buttons to identify which physical deck it is."""
-        deck = session.deck
+        """Flash every key on a deck white then black three times, so the
+        deck can be told apart, then redraw its page. Each key is set through
+        the write every key uses, so a Live View shows the flash too."""
         if not session.drawable:
             return
 
         self.api.log(
             f"Identifying Stream Deck {session.serial} (flashing all buttons)"
         )
-        lcd_keys = lcd_key_indexes(deck)
-        touch_keys = touch_key_indexes(deck)
-
-        # Flash white
-        white_img = self._create_button_image(session, plain("#ffffff"))
-        native_white = PILHelper.to_native_key_format(deck, white_img)
-
-        for flash in range(3):
-            with deck:
-                for k in lcd_keys:
-                    deck.set_key_image(k, native_white)
-            for k in touch_keys:
-                self._apply_key_color(session, k, "#ffffff")
-            await asyncio.sleep(0.3)
-
-            with deck:
-                for k in lcd_keys:
-                    deck.set_key_image(k, b"\x00" * len(native_white))
-            for k in touch_keys:
-                self._apply_key_color(session, k, "#000000")
-            await asyncio.sleep(0.3)
-
-        # Restore current page
+        for _ in range(3):
+            for color in ("#ffffff", "#000000"):
+                self._paint_every_key(session, color)
+                await asyncio.sleep(0.3)
         await self._render_all_buttons(session)
+
+    def _paint_every_key(self, session, color):
+        """Set every key on a deck to one plain color: its LCD keys, then its
+        touch keys."""
+        deck = session.deck
+        image = self._create_button_image(session, plain(color))
+        for k in lcd_key_indexes(deck):
+            self._apply_key_image(session, k, image)
+        for k in touch_key_indexes(deck):
+            self._apply_key_color(session, k, color)
 
     # ──── Helpers ────
 
