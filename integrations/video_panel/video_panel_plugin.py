@@ -32,26 +32,14 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-# Sibling modules. OpenAVC (from 0.37.0, this plugin's floor) imports a plugin
-# as its own package, plugin_<folder>, without putting its folder on sys.path,
-# so the relative import is the one that runs there, as it does in the tests,
-# which import the plugin by its package path
-# (integrations.video_panel.video_panel_plugin). The flat import is for a
-# loader that execs this file with the plugin directory on sys.path and no
-# package. The package decides, never a failed import: plugin_repo/.deps is on
-# sys.path too, and a dependency with a top-level module of one of these names
-# would be taken in place of the plugin's own. Either way it stays at module
-# top level: such a loader removes the path entry after load, so a lazy import
-# inside a method would fail under it.
-if __package__:
-    from . import child_record, preview_sources, stream_records, transcode
-    from .sidecar import NO_WINDOW, SidecarSupervisor
-else:  # pragma: no cover - a loader that is not a package one
-    import child_record
-    import preview_sources
-    import stream_records
-    import transcode
-    from sidecar import NO_WINDOW, SidecarSupervisor
+# Sibling modules, imported relatively. OpenAVC imports a plugin as its own
+# package, plugin_<folder> (since 0.15.0, older than this plugin's floor), and
+# the tests import it by its package path
+# (integrations.video_panel.video_panel_plugin). A flat import would look on
+# sys.path instead, where plugin_repo/.deps sits, and take a dependency's
+# top-level module of the same name in place of the plugin's own.
+from . import child_record, preview_sources, stream_records, transcode
+from .sidecar import NO_WINDOW, SidecarSupervisor
 
 # A sentence raised as PluginRefusal from start() is the one the AI assistant
 # repeats to the integrator; on an older OpenAVC the card shows it either way.

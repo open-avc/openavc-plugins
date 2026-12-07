@@ -42,15 +42,6 @@ MULTI_FILE_PLUGINS = sorted(
     and any(folder.glob("*_plugin.py")) and len(_siblings(folder)) > 1
 )
 
-# The ones that still load under an OpenAVC before 0.37.0, which execs the
-# plugin file with its folder on sys.path and no package: their main file
-# chooses the import by its package.
-FLAT_FALLBACK_PLUGINS = [
-    folder for folder in MULTI_FILE_PLUGINS
-    if any("if __package__:" in main.read_text(encoding="utf-8")
-           for main in folder.glob("*_plugin.py"))
-]
-
 # Answers any name asked of it, so a flat ``from sidecar import X`` takes the
 # decoy instead of failing over to the plugin's own module.
 _DECOY = "def __getattr__(name):\n    return object()\n"
@@ -59,7 +50,6 @@ _DECOY = "def __getattr__(name):\n    return object()\n"
 def test_the_plugins_that_split_into_modules_are_here():
     names = [p.name for p in MULTI_FILE_PLUGINS]
     assert {"present", "video_panel", "streamdeck"} <= set(names), names
-    assert {"present", "video_panel"} <= {p.name for p in FLAT_FALLBACK_PLUGINS}
 
 
 @pytest.mark.parametrize("folder", MULTI_FILE_PLUGINS, ids=lambda p: p.name)
@@ -87,28 +77,3 @@ def test_a_module_named_like_a_plugins_own_is_never_imported_in_its_place(
         for name in [m for m in sys.modules if m == package or m.startswith(package + ".")]:
             sys.modules.pop(name, None)
 
-
-@pytest.mark.parametrize("folder", FLAT_FALLBACK_PLUGINS, ids=lambda p: p.name)
-def test_a_loader_with_no_package_still_finds_the_plugins_own_modules(folder, monkeypatch):
-    """An OpenAVC before 0.37.0 execs the plugin file as a top-level module
-    with the plugin's folder on sys.path. A plugin whose floor is that old
-    must still load there, from its own files."""
-    import importlib.util
-
-    names = _siblings(folder)
-    monkeypatch.setattr(sys, "path", [str(folder), *sys.path])
-    held = {name: sys.modules.pop(name) for name in names if name in sys.modules}
-    (main,) = folder.glob("*_plugin.py")
-    try:
-        spec = importlib.util.spec_from_file_location(main.stem, main)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[main.stem] = module
-        spec.loader.exec_module(module)
-        for name in names:
-            loaded = sys.modules.get(name)
-            if loaded is not None:
-                assert Path(loaded.__file__).parent == folder, (name, loaded.__file__)
-    finally:
-        for name in names:
-            sys.modules.pop(name, None)
-        sys.modules.update(held)

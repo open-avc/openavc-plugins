@@ -62,15 +62,9 @@ import time
 from collections import deque
 from pathlib import Path
 
-# Imported as the plugin imports its own modules (present_plugin.py says why
-# the package decides).
-if __package__:
-    from . import child_record, hostoutputs
-    from .sidecar import bind_to_process_lifetime
-else:  # pragma: no cover - an OpenAVC before 0.37.0
-    import child_record
-    import hostoutputs
-    from sidecar import bind_to_process_lifetime
+# Sibling modules, imported relatively (present_plugin.py says why).
+from . import child_record, hostoutputs
+from .sidecar import bind_to_process_lifetime
 
 # Topology watch cadence. Also bounds how quickly a crash or unplug is seen.
 _WATCH_INTERVAL = 5.0

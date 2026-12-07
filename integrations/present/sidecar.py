@@ -30,12 +30,8 @@ from collections import deque
 from pathlib import Path
 from typing import Awaitable, Callable, Optional, Sequence, Union
 
-# Imported as the plugin imports its own modules (the plugin's main file says
-# why the package decides).
-if __package__:
-    from . import child_record
-else:  # pragma: no cover - a loader that is not a package one
-    import child_record
+# A sibling module, imported relatively (the plugin's main file says why).
+from . import child_record
 
 # Restart backoff schedule in seconds; the final value repeats for later retries.
 _BACKOFF_SCHEDULE = (1.0, 2.0, 5.0, 10.0)
