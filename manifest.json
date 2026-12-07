@@ -29,15 +29,15 @@
     "present": {
       "files": {
         "integrations/present/LICENSE": "b79a604c79149a5a0410abe01821c01b4f7dca598249ce91e8b957141012a926",
-        "integrations/present/README.md": "ac7feec3e52981aa3845091f5b2bce1bb0689c6a162b79de579d9c89382f8269",
-        "integrations/present/child_record.py": "58d235f8fcc627a262108d51c84924a0793b2c00063299d5010634c86271b3e1",
+        "integrations/present/README.md": "c2a6d80257ecc4ace2ec22a3c87c1dfdbfb222cf08a8d4a7764314fa278e9b87",
+        "integrations/present/child_record.py": "546f971e65851d199f69f094cedb97bb88c8c8bc39f842a15fe7dff8defa1b35",
         "integrations/present/display_records.py": "31d266dd68c198e53eebb66341dc7c608e15b2bf0c54800c792670c8ed2173af",
         "integrations/present/encoders.py": "8eb08c3f3e11683681a3126fdea7c9c5316575feb4ac5017ab162cb79e4fa242",
         "integrations/present/enum_outputs.ps1": "a9646fee2f56883a09c674400ee185f795b1d5d0a027c9fa152c691a76fa2587",
         "integrations/present/hostoutputs.py": "cda3fe37f70dad3968eea3bb74b589f83511642bb2b0eff6c0d06b7e6b39aaa6",
         "integrations/present/join_address.py": "0ecf8d9e7fe281a7e206e3005221f975e19c8d5f39344feedf881a9ff2f389a2",
-        "integrations/present/kiosk.py": "6073e91792e99288036f87bd63b404dc98797d7232bccc1b8d8928ad27fdbbf2",
-        "integrations/present/output.py": "3c4afddc0469044a0c7c970e84822f13c117a5ec2475bf6abd0222f74cabd881",
+        "integrations/present/kiosk.py": "19b2c39b28ce5dd01401525460fae496b7d14f5fbdfa09bd2dae6a77867683d7",
+        "integrations/present/output.py": "ca2f792868d633114b652f6b7672799efc6a189c7d08cc38ea416afe5befcb59",
         "integrations/present/panel/connect.css": "79ed80bc24f53a7faeda87f7a518e7e4c49c375d0c72c00e056ebfca46ec48cd",
         "integrations/present/panel/connect.html": "8d03d59d4169a618cde20f5d7768b7fe26a49b8e80fba2049d2d991e4db82f56",
         "integrations/present/panel/connect.js": "ee300abbecbcee91368b9a2c4564fc854e6a43d1e5d8806730676918213ee364",
@@ -45,8 +45,8 @@
         "integrations/present/panel/display.html": "74c971a0529923fa81f60a5629dcee72cc14d895faef2e4818216f2033e4074c",
         "integrations/present/panel/display.js": "c5348255ea2d3271bfd5a206f9991730312a819fa398585cdec799446acc3966",
         "integrations/present/plugin.json": "7bba22b64a14f593af9f80308e38d30d9b42143137c100760b00543b35d331a8",
-        "integrations/present/present_plugin.py": "8a36c5260ad8bd8669dc51b2fed918a568810cc7c1700a0d5190a92e42d5607d",
-        "integrations/present/sidecar.py": "1be49dbd928f855bc22c2d6764dd3d37f806e61ad748521fa70b4fc358d9234b"
+        "integrations/present/present_plugin.py": "d80c79687939f9a1a49dd5adc5403b235a0be72d4a413f5b80c885add71c04ca",
+        "integrations/present/sidecar.py": "98d060d31c426dde8322686839048cc6501bb0f9dfa8dca8901d17b1c9a907c1"
       }
     },
     "streamdeck": {
@@ -86,8 +86,8 @@
     "video_panel": {
       "files": {
         "integrations/video_panel/LICENSE": "b79a604c79149a5a0410abe01821c01b4f7dca598249ce91e8b957141012a926",
-        "integrations/video_panel/README.md": "26be0a2fc5804a4503f97874234513a1ad0c7bf03c2e7879a6fafba50b1e16d8",
-        "integrations/video_panel/child_record.py": "58d235f8fcc627a262108d51c84924a0793b2c00063299d5010634c86271b3e1",
+        "integrations/video_panel/README.md": "bbe39265cdbfdfb3632780b9695abfb66dbf9234a1f3e9f5b444b408fde8b139",
+        "integrations/video_panel/child_record.py": "546f971e65851d199f69f094cedb97bb88c8c8bc39f842a15fe7dff8defa1b35",
         "integrations/video_panel/panel/hls.light.min.js": "839aa4ef944a01ed62b07f0f5deeb323732e8fc0e93f1d725c01e73dc2d615b1",
         "integrations/video_panel/panel/hls.light.min.js.LICENSE": "ca8773cf798c7ed997d4dd7c8e23c348699f8d5b7462636694cc14de6cda12db",
         "integrations/video_panel/panel/video_stream.css": "1cd83274d3b4ac754c46426c88f425e945430a6e219d43bd51e985dbd25e95fc",
@@ -95,10 +95,10 @@
         "integrations/video_panel/panel/video_stream.js": "7572f830291de392dfe17912393a745435099a0268408b7c9f822c03ebd8e917",
         "integrations/video_panel/plugin.json": "dd3c70ca0387de37a34a561c06789bae8b141b3bdf707b948af1dac1733ac169",
         "integrations/video_panel/preview_sources.py": "a750823f25d11c7944d0ca1fd7b6e37f573eb073ae8941135498e37fb4304231",
-        "integrations/video_panel/sidecar.py": "e920457b8ee99ce02fb634f7865cea1c6b9863a08823b8516909b743419237ba",
+        "integrations/video_panel/sidecar.py": "878def43c898306fb92c245d7bc8f53e3d0584eb67a77a582d4c583c255fa866",
         "integrations/video_panel/stream_records.py": "c5568884a625e77cb334398524334eb88b3263f3a00096a26525832f14638408",
-        "integrations/video_panel/transcode.py": "7dbc13c683813c718e76b28c48a86c1a082549eea10fa91c4c7748cd0c5aa9c2",
-        "integrations/video_panel/video_panel_plugin.py": "340d0392d970fbdae6b19451e1f87ad4b00e242e5d5ca2c4eb37292da7108bfa"
+        "integrations/video_panel/transcode.py": "60524d0c30d2d91929df1b24eb73cd44caf2aceee7c8097b21b7eba2f9050d4e",
+        "integrations/video_panel/video_panel_plugin.py": "79deac5616216b9ce12e611167dc2b18574336977ad4ffc769580787efc084b9"
       }
     }
   }
