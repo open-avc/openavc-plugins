@@ -1599,7 +1599,9 @@ PLUGIN_INFO = {
 
 **Pip dependencies** are listed in `"dependencies"` and installed automatically to `plugin_repo/.deps/`. Each entry must be a plain requirement — `package`, `package>=1.2`, `package[extra]`, optionally with an environment marker. URLs, VCS specs (`git+...`), `@ url` direct references, and pip options (anything starting with `-`) are rejected by `validate.py` and refused at install time, because they would let install-time code run from an attacker-chosen index or repo.
 
-Every plugin shares the one `.deps` folder. A package already there, or one OpenAVC itself comes with (`httpx`, `pyserial` and `PyYAML` among them), is used as it is, whatever version you ask for. Ask for the widest range your plugin works with rather than an exact version.
+Every plugin shares the one `.deps` folder. A package already there, or one OpenAVC itself comes with (`httpx`, `pyserial` and `PyYAML` among them), is used as it is, whatever version you ask for; when its version does not meet what you ask for, the plugin's page in the Programmer says so. Ask for the widest range your plugin works with rather than an exact version.
+
+A dependency that could not be installed (no internet connection, no release or download for the system, a failed native-library install) does not stop the install. The plugin is installed, can be enabled, and its page names each package and why under **Needs Attention**, with a **Retry** that installs them again. So import a pip dependency inside `start()` or where it is used, and raise `PluginRefusal` naming what is missing when the import fails: a plugin that imports it at the top of its module does not load at all until the package is there.
 
 **Write `min_openavc_version`, `dependencies` and `native_dependencies` out as values in `PLUGIN_INFO`**, in the file that defines the plugin class. The installer reads them from the source, without running the plugin, before it installs anything: a value built by code (a function call, a list assembled at import) cannot be read there, so nothing is installed for it and the version is not checked until the plugin is enabled.
 
