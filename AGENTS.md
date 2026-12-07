@@ -1016,6 +1016,15 @@ EXTENSIONS = {
 
 While the page has said `unsaved: true`, the IDE asks before leaving the view (Stay / Discard & Leave) and the browser asks before the tab closes; send `unsaved: false` once saved. The page is loaded again each time the view opens, so keep what must last on the server. Key presses in the page stay in the page (its own shortcuts and undo). The panel element bridge (`openavc:action`) is not part of a page: a page acts through the plugin's own routes.
 
+The mouse wheel is the page's own too. In the IDE, scrolling over a number box that has the cursor leaves its number alone: the box lets go of the cursor first. A page with number boxes adds it:
+
+```javascript
+document.addEventListener('wheel', (event) => {
+  const box = event.target;
+  if (box.tagName === 'INPUT' && box.type === 'number' && box === document.activeElement) box.blur();
+}, { capture: true, passive: true });
+```
+
 **Calling the plugin's own routes** (registered with `api.register_router()`, section 5):
 
 ```javascript
