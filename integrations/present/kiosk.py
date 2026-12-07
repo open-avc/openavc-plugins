@@ -32,8 +32,8 @@ see the plugin README for the user-facing story):
   freshly computed coordinates when the output returns (covers replug at a
   different position, resolution changes, and overnight TV power cycles).
 - **A browser left running holds its display's profile.** Each launch records
-  the browser (``child_record``: its pid, start time and ``--user-data-dir``
-  argument) beside the profile, and a stop that ends it removes the record.
+  the browser (``child_record``: its pid and ``--user-data-dir`` argument)
+  beside the profile, and a stop that ends it removes the record.
   A browser the server left running when it ended without stopping the
   plugin is found by that record before the display's next launch, and
   ended, so the new window can own the profile.
@@ -855,8 +855,8 @@ class KioskManager:
         kiosk.record = record_path(self._data_dir, display_id)
         leftover = await child_record.end_leftover(kiosk.record)
         if leftover is not None:
-            self._log(f"display '{display_id}': ended the browser an earlier run "
-                      f"left running on this display's profile (pid {leftover})",
+            self._log(f"display '{display_id}': ended the browser window an "
+                      f"earlier run left open for this display (pid {leftover})",
                       "warning")
         marker = profile_arg(profile_dir)
 

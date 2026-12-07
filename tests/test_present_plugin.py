@@ -1613,7 +1613,7 @@ async def test_start_refuses_when_media_ports_already_answer(tmp_path, monkeypat
     plugin._api_get = imposter_answers
     from integrations.present import present_plugin
 
-    with pytest.raises(RuntimeError, match="already using") as excinfo:
+    with pytest.raises(RuntimeError, match="already in use") as excinfo:
         await plugin.start(plugin.api)
     # Marked for the reader, so the AI assistant can repeat it.
     assert isinstance(excinfo.value, present_plugin.PluginRefusal)

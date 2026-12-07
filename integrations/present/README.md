@@ -354,10 +354,11 @@ that presenter only; wrong guesses are rate-limited by the server.
 
 - **Plugin shows Error on start:** The MediaMTX helper could not start. Check
   the System Log. If the binary is missing, reinstall the plugin so its
-  components download again. If the message names a port another program is
-  using, close that program or restart the computer, then enable the plugin
-  again. A copy of the helper, or a display's browser, that an earlier run of
-  the plugin left running is ended by the next start on its own.
+  components download again. If the message names a port that is already in
+  use, another program on this computer is using it: close that program or
+  restart the computer, then enable the plugin again. A copy of the helper, or
+  a display's browser window, that an earlier run of the plugin left open is
+  ended by the next start on its own.
 - **Display shows "This display link isn't valid":** The key in the URL is
   wrong or was regenerated. Copy the display's link again from the plugin
   page.

@@ -673,8 +673,8 @@ def test_a_launch_first_ends_the_browser_an_earlier_run_left_on_its_profile(tmp_
         asyncio.run(run())
         assert leftover.poll() is not None
         assert not record.exists()
-        assert ("warning", "display 'main': ended the browser an earlier run left running "
-                f"on this display's profile (pid {leftover.pid})") in logs
+        assert ("warning", "display 'main': ended the browser window an earlier run left "
+                f"open for this display (pid {leftover.pid})") in logs
     finally:
         leftover.kill()
         leftover.wait()
@@ -701,7 +701,7 @@ def test_a_stop_that_ends_the_browser_removes_its_record(tmp_path):
         await manager.reconcile()
         proc = env.backend.procs[0]
         record = kiosk.record_path(tmp_path, "main")
-        record.write_text(json.dumps({"pid": proc.pid, "started": 0, "marker": "x"}), encoding="utf-8")
+        record.write_text(json.dumps({"pid": proc.pid, "marker": "x"}), encoding="utf-8")
         await manager.stop()
         assert proc.terminated and not record.exists()
 

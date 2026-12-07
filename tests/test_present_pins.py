@@ -756,8 +756,8 @@ async def test_start_refusal_when_the_port_answers_is_exact(tmp_path, monkeypatc
     with pytest.raises(present_plugin.PluginRefusal) as excinfo:
         await plugin.start(api)
     msg = (
-        "Another program is already using port 9998 on this computer, so the "
-        "Present plugin's media server cannot start. Close that program or "
+        "Port 9998 on this computer is already in use by another program, so the "
+        "Present plugin's MediaMTX helper cannot start. Close that program or "
         "restart the computer, then enable the plugin again."
     )
     assert str(excinfo.value) == msg

@@ -100,25 +100,10 @@ async def test_a_process_whose_command_line_is_not_this_plugins_copy_is_left_alo
 
 
 @pytest.mark.asyncio
-async def test_a_process_started_at_another_moment_is_left_alone(tmp_path, spawn):
-    # The same id with another start time is a different process that was
-    # given the id later.
-    marker = str(tmp_path / "mediamtx.yml")
-    proc = spawn(_SLEEPER, marker)
-    path = tmp_path / "mediamtx.pid"
-    child_record.record(path, proc.pid, marker)
-    entry = child_record._read(path)
-    entry["started"] -= 5
-    path.write_text(json.dumps(entry), encoding="utf-8")
-    assert await child_record.end_leftover(path) is None
-    assert proc.poll() is None
-
-
-@pytest.mark.asyncio
 async def test_a_record_that_names_nothing_running_or_cannot_be_read_is_dropped(tmp_path):
     path = tmp_path / "mediamtx.pid"
-    for text in ('{"pid": 0, "started": 0, "marker": "x"}', '{"pid": -1, "started": 0, "marker": "x"}',
-                 "not json", "[1, 2]", '{"pid": "x"}'):
+    for text in ('{"pid": 0, "marker": "x"}', '{"pid": -1, "marker": "x"}',
+                 "not json", "[1, 2]", '{"pid": "x"}', '{"pid": 4}'):
         path.write_text(text, encoding="utf-8")
         assert await child_record.end_leftover(path) is None
         assert not path.exists()
@@ -154,7 +139,7 @@ async def test_without_psutil_nothing_is_recorded_or_ended(tmp_path, spawn, monk
     monkeypatch.setattr(child_record, "psutil", None)
     child_record.record(path, proc.pid, marker)
     assert not path.exists()
-    path.write_text('{"pid": %d, "started": 0, "marker": "%s"}' % (proc.pid, marker), encoding="utf-8")
+    path.write_text(json.dumps({"pid": proc.pid, "marker": marker}), encoding="utf-8")
     assert await child_record.end_leftover(path) is None
     assert proc.poll() is None
 

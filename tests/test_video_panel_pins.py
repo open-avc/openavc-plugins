@@ -1324,7 +1324,7 @@ async def test_a_start_without_ffmpeg_carries_on(monkeypatch, tmp_path):
 async def test_a_start_with_a_port_taken_refuses_after_writing_its_config(monkeypatch, tmp_path):
     plugin, entries = _startable(monkeypatch, tmp_path, busy=8889)
     msg = (
-        "Port 8889 on this machine is already in use by another program, so the "
+        "Port 8889 on this computer is already in use by another program, so the "
         "video server cannot start. Close that program or restart the computer, "
         "then start the Video Panel plugin again."
     )

@@ -464,8 +464,8 @@ class PresentPlugin:
         await self._end_leftover_sidecar()
         if await self._api_get("/v3/paths/list") is not None:
             raise await self._refusal(
-                f"Another program is already using port {_API_PORT} on this "
-                "computer, so the Present plugin's media server cannot start. "
+                f"Port {_API_PORT} on this computer is already in use by another "
+                "program, so the Present plugin's MediaMTX helper cannot start. "
                 "Close that program or restart the computer, then enable the "
                 "plugin again."
             )

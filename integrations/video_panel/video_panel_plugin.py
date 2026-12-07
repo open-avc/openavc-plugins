@@ -617,7 +617,7 @@ class VideoPanelPlugin:
         refusal start() raises. (`running` is already false: start() wrote it
         before it looked.)"""
         msg = (
-            f"Port {port} on this machine is already in use by another "
+            f"Port {port} on this computer is already in use by another "
             "program, so the video server cannot start. Close that program "
             "or restart the computer, then start the Video Panel plugin again."
         )
