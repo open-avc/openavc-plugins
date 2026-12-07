@@ -2101,8 +2101,10 @@ async def test_a_cancelled_start_leaves_no_mediamtx_running(monkeypatch, tmp_pat
         monkeypatch, tmp_path, streams=[_TRANSCODE_STREAM]
     )
     plugin._ffmpeg_bin = Path(sys.executable)
+    wedged_now = asyncio.Event()
 
     async def wedged(*a, **kw):
+        wedged_now.set()
         await asyncio.sleep(60)
 
     # A hung encoder probe is the realistic way to outlast the budget; the
@@ -2110,11 +2112,16 @@ async def test_a_cancelled_start_leaves_no_mediamtx_running(monkeypatch, tmp_pat
     monkeypatch.setattr(tc, "select_encoder", wedged)
     monkeypatch.setattr(vp_mod, "_ENCODER_BUDGET", 60.0, raising=False)
 
-    with pytest.raises(asyncio.TimeoutError):
-        await asyncio.wait_for(plugin.start(api), timeout=1.0)
+    starting = asyncio.ensure_future(plugin.start(api))
+    # Cancelled once it is stuck, not after a fixed time: on a loaded machine
+    # a start can take longer than any fixed time to get there.
+    await asyncio.wait_for(wedged_now.wait(), timeout=30.0)
+    starting.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await starting
 
     assert spawned and procs, "the sidecar never got as far as spawning"
-    assert await _wait_for(lambda: procs[0].returncode is not None, 5.0), (
+    assert await _wait_for(lambda: procs[0].returncode is not None, 30.0), (
         "MediaMTX is still running after the start that spawned it was cancelled"
     )
     assert plugin._supervisor is None
