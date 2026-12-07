@@ -2713,6 +2713,35 @@ async def test_on_config_changed_hot_applies_without_closing_decks(monkeypatch):
     assert session.deck.closed is False
 
 
+@pytest.mark.asyncio
+async def test_a_config_change_wakes_an_idle_dimmed_deck_and_it_dims_again_after_the_new_delay(monkeypatch):
+    import asyncio as _a
+    _patch_pil(monkeypatch)
+    config = {"brightness": 70, "idle_dim": {"after_seconds": 10, "level": 5}}
+    plugin, _state, _m, _d = _make_plugin_with_recorders(config)
+    plugin._load_text_font()
+    session = _session_for(plugin, _FakeNeoDeck())
+    session.last_input = _a.get_event_loop().time() - 11
+    await plugin._check_idle_dim(session)
+    assert session.idle_dimmed is True and session.deck.brightness == 5
+
+    new_config = {"brightness": 60, "idle_dim": {"after_seconds": 20, "level": 3}}
+    changed_at = _a.get_event_loop().time()
+    plugin.api._update_config(new_config)
+    await plugin.on_config_changed(new_config)
+    assert session.idle_dimmed is False and session.deck.brightness == 60
+    assert session.last_input >= changed_at
+
+    # The new delay runs from the change: not yet dimmed just short of it,
+    # dimmed to the new level once it has passed.
+    session.last_input = _a.get_event_loop().time() - 19
+    await plugin._check_idle_dim(session)
+    assert session.idle_dimmed is False and session.deck.brightness == 60
+    session.last_input = _a.get_event_loop().time() - 21
+    await plugin._check_idle_dim(session)
+    assert session.idle_dimmed is True and session.deck.brightness == 3
+
+
 # ──── Deck names ────
 
 

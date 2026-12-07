@@ -779,8 +779,9 @@ class StreamDeckPlugin:
 
         The platform has already swapped ``self.api.config`` when this runs.
         Each session rebuilds its subscriptions against the new config view,
-        clamps/re-evaluates its page, re-applies brightness, and re-renders —
-        physical deck handles are never closed, so the deck doesn't blank.
+        clamps/re-evaluates its page, wakes from idle dim (the new delay runs
+        from now) to its active brightness, and re-renders — physical deck
+        handles are never closed, so the deck doesn't blank.
         Virtual deck additions/removals reconcile on the next watchdog tick
         (within seconds). Returning True tells the platform to skip the
         stop/start restart.
@@ -794,6 +795,7 @@ class StreamDeckPlugin:
             await self._setup_feedback_subscriptions(session)
             await self._settle_page(session)
 
+            self._restart_idle_clock(session)
             await self._apply_active_brightness(session)
             await self._render_deck(session)
 
@@ -2342,10 +2344,17 @@ class StreamDeckPlugin:
 
     async def _note_input(self, session):
         """Record user input: resets the idle timer and wakes a dimmed deck."""
-        session.last_input = asyncio.get_event_loop().time()
-        if session.idle_dimmed:
-            session.idle_dimmed = False
+        was_dimmed = session.idle_dimmed
+        self._restart_idle_clock(session)
+        if was_dimmed:
             await self._apply_active_brightness(session)
+
+    @staticmethod
+    def _restart_idle_clock(session):
+        """The deck counts as just used: not dimmed, and its idle delay runs
+        from now. The caller applies the brightness it wakes to."""
+        session.last_input = asyncio.get_event_loop().time()
+        session.idle_dimmed = False
 
     async def _publish_input_echo(self, session, kind, index):
         """Publish ``<serial>.last_input`` so the IDE can flash the control.
