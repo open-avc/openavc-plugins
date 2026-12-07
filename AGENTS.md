@@ -309,7 +309,7 @@ host = connection.get("host")
 port = connection.get("port", 1883)
 ```
 
-A field with `required: True` and no `default` is one the integrator must fill in. Until it has a value, the plugin's page in the Programmer says what is missing by the field's label ("Needs: Host"; platform releases after 0.41.0), and the AI assistant is told the same. OpenAVC still starts the plugin, so check for the value in `start()` and raise `PluginRefusal` when it is not set (section 6.1).
+A field with `required: True` and no `default` is one the integrator must fill in. Until it has a value, the plugin's page in the Programmer says what is missing by the field's label ("Needs: Host"; platform releases after 0.41.0), and the AI assistant is told the same; a field its `visible_when` hides is not listed. OpenAVC still starts the plugin, so check for the value in `start()` and raise `PluginRefusal` when it is not set (section 6.1).
 
 ### Secrets (passwords, API keys, tokens)
 
