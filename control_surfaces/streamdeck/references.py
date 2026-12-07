@@ -76,19 +76,16 @@ def _key_uses(entry):
     return actions_run(entry.get("bindings")), button_keys(entry)
 
 
+#: What an action names, by the field type OpenAVC reads it under.
+_ACTION_NAMES = ((MACRO_REF, macro_named), (DEVICE_REF, device_named))
+
+
 def _names(actions, keys):
     """What each action names, in order (a macro it runs, a device it sends
-    a command to), then each state key read."""
-    for action in actions:
-        macro = macro_named(action)
-        if macro is not None:
-            yield MACRO_REF, macro
-        device = device_named(action)
-        if device is not None:
-            yield DEVICE_REF, device
-    for key in keys:
-        if isinstance(key, str) and key:
-            yield STATE_KEY, key
+    a command to), then each state key read; each an id written as text."""
+    named = [(kind, name(action)) for action in actions for kind, name in _ACTION_NAMES]
+    named += [(STATE_KEY, key) for key in keys]
+    return [(kind, value) for kind, value in named if isinstance(value, str) and value]
 
 
 def _key_place(cfg, entry):
