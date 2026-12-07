@@ -277,6 +277,14 @@ class _DeckSession:
             seconds, flash_ended, *spot
         )
 
+    def drop_macro_marks(self):
+        """Forget every key's macro mark and the end of any flash showing;
+        the next macro event marks the keys that run it again."""
+        for handle in self.macro_clear_handles.values():
+            handle.cancel()
+        self.macro_clear_handles.clear()
+        self.macro_marks.clear()
+
     def end_macro_flash(self, spot, drop_mark):
         """A flash is over: forget its timer and, when ``drop_mark``, its mark.
         True when a mark was dropped."""
@@ -309,7 +317,7 @@ class StreamDeckPlugin:
     PLUGIN_INFO = {
         "id": "streamdeck",
         "name": "Elgato Stream Deck",
-        "version": "1.47.1",
+        "version": "1.47.2",
         "author": "OpenAVC",
         "description": "Use Elgato Stream Deck hardware as a physical control surface.",
         "usage": (
@@ -780,8 +788,10 @@ class StreamDeckPlugin:
         The platform has already swapped ``self.api.config`` when this runs.
         Each session rebuilds its subscriptions against the new config view,
         clamps/re-evaluates its page, wakes from idle dim (the new delay runs
-        from now) to its active brightness, and re-renders — physical deck
-        handles are never closed, so the deck doesn't blank.
+        from now) to its active brightness, drops its macro marks (a key may
+        no longer run the macro that set one, so its end would never clear
+        it), and re-renders — physical deck handles are never closed, so the
+        deck doesn't blank.
         Virtual deck additions/removals reconcile on the next watchdog tick
         (within seconds). Returning True tells the platform to skip the
         stop/start restart.
@@ -797,6 +807,7 @@ class StreamDeckPlugin:
 
             self._restart_idle_clock(session)
             await self._apply_active_brightness(session)
+            session.drop_macro_marks()
             await self._render_deck(session)
 
         await self._publish_deck_state()

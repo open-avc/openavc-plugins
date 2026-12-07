@@ -2742,6 +2742,49 @@ async def test_a_config_change_wakes_an_idle_dimmed_deck_and_it_dims_again_after
     assert session.idle_dimmed is True and session.deck.brightness == 3
 
 
+@pytest.mark.asyncio
+async def test_a_config_change_drops_a_macro_mark_its_key_would_keep_for_good(monkeypatch):
+    _patch_pil(monkeypatch)
+
+    def _key_runs(macro):
+        return {"buttons": [{"index": 8, "page": 0, "bg_color": "#111111",
+                             "bindings": {"press": [{"action": "macro", "macro": macro}]}}]}
+
+    plugin, _state, _m, _d = _make_plugin_with_recorders(_key_runs("m"))
+    plugin._load_text_font()
+    session = _session_for(plugin, _FakeNeoDeck())
+    await plugin._setup_feedback_subscriptions(session)
+    await plugin._on_macro_event("macro.started.m", {})
+    assert session.deck.key_colors[8] == (245, 158, 11)  # amber while m runs
+
+    # The key is changed to run another macro while m is still running.
+    plugin.api._update_config(_key_runs("other"))
+    await plugin.on_config_changed(_key_runs("other"))
+    await plugin._on_macro_event("macro.completed.m", {})
+    assert session.macro_marks == {} and session.macro_clear_handles == {}
+    assert session.deck.key_colors[8] == (0x11, 0x11, 0x11)
+
+
+@pytest.mark.asyncio
+async def test_a_config_change_ends_a_macro_result_flash_still_showing(monkeypatch):
+    _patch_pil(monkeypatch)
+    config = {"buttons": [{"index": 8, "page": 0, "bg_color": "#111111",
+                           "bindings": {"press": [{"action": "macro", "macro": "m"}]}}]}
+    plugin, _state, _m, _d = _make_plugin_with_recorders(config)
+    plugin._load_text_font()
+    session = _session_for(plugin, _FakeNeoDeck())
+    await plugin._setup_feedback_subscriptions(session)
+    await plugin._on_macro_event("macro.completed.m", {})
+    assert session.macro_marks == {(0, 8): "done"} and len(session.macro_clear_handles) == 1
+    handle = session.macro_clear_handles[(0, 8)]
+
+    plugin.api._update_config(config)
+    await plugin.on_config_changed(config)
+    assert session.macro_marks == {} and session.macro_clear_handles == {}
+    assert handle.cancelled()
+    assert session.deck.key_colors[8] == (0x11, 0x11, 0x11)
+
+
 # ──── Deck names ────
 
 
