@@ -95,15 +95,14 @@ def new_stream_key():
 def load_into(records, configured):
     """Append to ``records`` each saved display the load keeps; True if it changed any.
 
-    A record without a usable id is skipped. One kept gets a display key when
-    it has none (a hand-edited project file, an older plugin version), the
-    browser kind when its kind is not one of ``KINDS``, a stream key when it
-    is a stream display without one, and loses a local output it may not
-    have: on a stream display, or on a second display claiming the same
+    A record without a usable id (none, not text, not a valid id) is skipped.
+    One kept gets a display key when it has none or one that is not text (a
+    hand-edited project file, an older plugin version), the browser kind when
+    its kind is not one of ``KINDS``, a stream key when it is a stream display
+    without one, and loses a local output it may not have: one that is not
+    text, one on a stream display, or a second display's claim on the same
     output (the first keeps it). The records are the saved dicts, changed in
-    place, appended as they are read: a record that raises (an id that is not
-    text, an output id that cannot be compared) leaves the ones before it in
-    ``records``.
+    place.
     """
     changed = False
     for display in configured:
@@ -117,26 +116,40 @@ def load_into(records, configured):
 def _loadable(display):
     if not isinstance(display, dict):
         return False
-    display_id = (display.get("id") or "").strip()
+    display_id = display.get("id")
+    if not isinstance(display_id, str):
+        return False
+    display_id = display_id.strip()
     return bool(ID_RE.fullmatch(display_id)) and display_id not in RESERVED_IDS
 
 
 def _repair(display):
     changed = False
-    if not display.get("display_key"):
+    key = display.get("display_key")
+    if not (key and isinstance(key, str)):
         display["display_key"] = new_display_key()
         changed = True
     if display.get("kind") not in KINDS:
         display["kind"] = "browser"
         changed = True
     changed = _mint_stream_key(display) or changed
-    # local_output is a browser-display feature (hand-edited files can put it
-    # anywhere). The load drops only a value it would act on; the edit route
-    # drops the field whenever the kind is not browser.
-    if display.get("local_output") and not window_allowed(display["kind"]):
+    if _loses_local_output(display):
         display.pop("local_output", None)
         changed = True
     return changed
+
+
+def _loses_local_output(display):
+    """Whether the load drops a display's local output: one that is not text
+    (an output's id is), or one on a kind that may not show in a window.
+
+    Hand-edited files can put anything anywhere. The load drops only a value
+    it would act on; the edit route drops the field whenever the kind is not
+    browser."""
+    local_output = display.get("local_output")
+    if not local_output:
+        return False
+    return not isinstance(local_output, str) or not window_allowed(display["kind"])
 
 
 def _one_window_per_output(records):

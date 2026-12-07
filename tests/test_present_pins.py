@@ -1184,6 +1184,29 @@ def test_connect_name_is_collapsed_and_cut():
     assert r.status_code == 401
 
 
+def test_a_key_or_join_code_that_is_not_ascii_is_refused_like_any_wrong_one():
+    client, plugin, api = _guest(displays=[_DISPLAY])
+    assert client.get("/display/main", params={"key": "é"}).status_code == 401
+    assert client.get("/displays/main/status", params={"key": "k3y-k3y-k3ý"}).status_code == 401
+    assert client.post("/whep/main/al", params={"key": "é"}, content=b"v=0").status_code == 401
+    r = client.post("/connect", json={"name": "x", "code": "é"})
+    assert (r.status_code, r.json()["detail"]) == (
+        401, "That join code isn't right. Check the code on the display."
+    )
+    assert api.proxy_calls == []
+    # Text JSON can carry but UTF-8 cannot (a lone surrogate) is no match either.
+    assert PresentPlugin._key_matches("\ud800", _DISPLAY) is False
+    with pytest.raises(present_plugin.HTTPException) as refused:
+        plugin._check_join_code("\ud800")
+    assert refused.value.status_code == 401
+
+
+def test_a_display_key_that_is_not_text_matches_nothing():
+    client, plugin, api = _guest(displays=[{**_DISPLAY, "display_key": 12345}])
+    assert client.get("/display/main", params={"key": "12345"}).status_code == 401
+    assert client.get("/displays/main/status", params={"key": "12345"}).status_code == 401
+
+
 def test_connect_refusal_words():
     client, plugin, api = _guest()
     code = plugin._current_code()
@@ -1271,19 +1294,35 @@ def test_reserved_display_ids_hold_the_plugins_own_names():
 
 
 @pytest.mark.asyncio
-async def test_load_displays_raising_on_a_record_keeps_the_ones_before_it():
+async def test_the_load_skips_a_display_whose_id_is_not_text_and_carries_on():
     plugin = _plugin()
-    plugin.api._config["displays"] = [{"id": "a", "display_key": "k", "kind": "browser"}, {"id": 5}]
-    with pytest.raises(AttributeError):
-        await plugin._load_displays()
-    assert [d["id"] for d in plugin._displays] == ["a"]
     plugin.api._config["displays"] = [
-        {"id": "a", "display_key": "k", "kind": "browser", "local_output": ["x"]},
+        {"id": "a", "display_key": "k", "kind": "browser"},
+        {"id": 5, "display_key": "k5", "kind": "browser"},
+        {"id": ["b"], "display_key": "kb", "kind": "browser"},
+        {"id": "c", "display_key": "kc", "kind": "browser"},
     ]
-    with pytest.raises(TypeError):
-        await plugin._load_displays()
-    assert [d["id"] for d in plugin._displays] == ["a"]
-    assert plugin.api.saved == []
+    await plugin._load_displays()
+    assert [d["id"] for d in plugin._displays] == ["a", "c"]
+    assert plugin._routing == {"a": "auto", "c": "auto"}
+
+
+@pytest.mark.asyncio
+async def test_the_load_drops_a_video_output_that_is_not_text_and_mints_a_key_for_one_that_is_not():
+    plugin = _plugin()
+    plugin.api._config["displays"] = [
+        {"id": "a", "display_key": "ka", "kind": "browser", "local_output": ["MON-1"]},
+        {"id": "b", "display_key": "kb", "kind": "browser", "local_output": {"o": 1}},
+        {"id": "c", "display_key": 12345, "kind": "browser", "local_output": "MON-1"},
+        {"id": "d", "display_key": "kd", "kind": "browser", "local_output": "MON-1"},
+    ]
+    await plugin._load_displays()
+    a, b, c, d = plugin._displays
+    assert "local_output" not in a and "local_output" not in b
+    assert isinstance(c["display_key"], str) and len(c["display_key"]) >= 24
+    # The first display still claiming an output keeps it.
+    assert c["local_output"] == "MON-1" and "local_output" not in d
+    assert len(plugin.api.saved) == 1 and plugin.api.saved[0]["displays"] == plugin._displays
 
 
 @pytest.mark.asyncio

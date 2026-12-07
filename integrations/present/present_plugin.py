@@ -181,6 +181,21 @@ class ConnectIn(BaseModel):
     code: str
 
 
+def _secret_matches(supplied, expected):
+    """Whether a guest's ``supplied`` key or code is ``expected``, compared in
+    constant time. Either side empty or not text matches nothing; any text a
+    guest can send compares (as UTF-8), so a wrong one gets the 401 rather
+    than an error."""
+    if not (isinstance(supplied, str) and isinstance(expected, str)):
+        return False
+    if not (supplied and expected):
+        return False
+    return secrets.compare_digest(
+        supplied.encode("utf-8", "surrogatepass"),
+        expected.encode("utf-8", "surrogatepass"),
+    )
+
+
 def _kill_children(kiosks, controllers, sup):
     """Kill every process Present has running without awaiting anything: the
     last resort of a stop that is out of time."""
@@ -197,7 +212,7 @@ class PresentPlugin:
     PLUGIN_INFO = {
         "id": "present",
         "name": "Present",
-        "version": "0.7.10",
+        "version": "0.7.11",
         "author": "OpenAVC",
         "description": "Wireless presentation: share a laptop screen from the browser to the space's displays.",
         "category": "integration",
@@ -1147,9 +1162,7 @@ class PresentPlugin:
 
     @staticmethod
     def _key_matches(key, display):
-        supplied = (key or "").strip()
-        expected = display.get("display_key") or ""
-        return bool(supplied) and secrets.compare_digest(supplied, expected)
+        return _secret_matches((key or "").strip(), display.get("display_key"))
 
     def _build_guest_router(self):
         guest = APIRouter()
@@ -1254,9 +1267,7 @@ class PresentPlugin:
         }
 
     def _check_join_code(self, code):
-        code = (code or "").strip()
-        current = self._current_code()
-        if not code or not current or not secrets.compare_digest(code, current):
+        if not _secret_matches((code or "").strip(), self._current_code()):
             # 401 feeds the platform's brute-force accounting.
             raise HTTPException(
                 401, "That join code isn't right. Check the code on the display."
