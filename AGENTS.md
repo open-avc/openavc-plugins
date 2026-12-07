@@ -299,9 +299,17 @@ CONFIG_SCHEMA = {
 
 Before a macro is deleted, OpenAVC lists what still runs it, and a plugin's settings are part of that list (platform releases after 0.41.0). A `macro_ref` field with a macro chosen is listed under its label, at the top level, in a `group` (`"Connection, When Lost"`) or as a `mapping_list` column (`"Inbound, row 2, Macro"`). A field its `visible_when` hides is not listed: the settings form keeps a hidden field's value, and the plugin should act only on what the form shows. A layout no schema describes (a control surface's keys) names its macros through the optional `config_references` class method (section 6).
 
-### Setup Dialog
+### Groups and Required Settings
 
-If a field has `required: True` and no `default` value, the IDE shows a **Setup Dialog** when the user first enables the plugin. The user must fill in required fields before the plugin can start.
+A `group`'s values are saved under the group's key, not beside it. With the example above, the host is `api.config["connection"]["host"]`, and `api.config.get("host")` is not set:
+
+```python
+connection = api.config.get("connection", {})
+host = connection.get("host")
+port = connection.get("port", 1883)
+```
+
+A field with `required: True` and no `default` is one the integrator must fill in. Until it has a value, the plugin's page in the Programmer says what is missing by the field's label ("Needs: Host"; platform releases after 0.41.0), and the AI assistant is told the same. OpenAVC still starts the plugin, so check for the value in `start()` and raise `PluginRefusal` when it is not set (section 6.1).
 
 ### Secrets (passwords, API keys, tokens)
 
@@ -478,6 +486,7 @@ api.cancel_task(task_id)
 # Read configuration (read-only dict)
 config = api.config
 broker = api.config.get("broker_host", "localhost")
+host = api.config.get("connection", {}).get("host")  # a field inside the "connection" group
 
 # Save updated configuration to project file (the plugin is not restarted).
 # Must be JSON-serializable (a non-serializable/cyclic value raises
@@ -883,7 +892,7 @@ class WeatherPlugin:
 
 1. **Discovery:** Plugin loader scans `plugin_repo/` at startup and takes each folder's plugin class from the first of its files that holds a class with `PLUGIN_INFO` (`__init__.py`, `<folder>_plugin.py`, then the other `.py` files by name).
 2. **Validation:** `PLUGIN_INFO` checked for required fields, valid capabilities, compatible license, platform support.
-3. **Enable:** User enables plugin in IDE. If required config fields lack defaults, a Setup Dialog appears.
+3. **Enable:** User enables plugin in IDE. A required field with no default and no value is listed on the plugin's page ("Needs: Host") until it is filled in.
 4. **Start:** `PluginAPI` created with declared capabilities. `start(api)` called.
 5. **Running:** Plugin responds to state changes, events, etc. Config changes call `on_config_changed` when defined (hot apply); otherwise they trigger a restart.
 6. **Stop:** `stop()` called, with the reason when it takes one (6.1.1). All subscriptions, state keys, and background tasks automatically cleaned up.
@@ -2120,7 +2129,7 @@ class OccupancySensorPlugin:
 
 | Mistake | Fix |
 |---------|-----|
-| Required field with no `default` but no `required: True` | Mark it `required: True` so the Setup Dialog appears. |
+| Required field with no `default` but no `required: True` | Mark it `required: True`, so the plugin's page lists it as needed until it is filled in. |
 | Using `config_schema` instead of `CONFIG_SCHEMA` | It's a class attribute named `CONFIG_SCHEMA` (uppercase). |
 | `select` field without `options` list | `select` type requires an `options` array with `value` and `label`. |
 | A password, API key or token not declared | Mark the field `secret: True`, or declare its list in `CONFIG_SECRETS` (section 4, Secrets). An undeclared login is in every copy of the project. |
