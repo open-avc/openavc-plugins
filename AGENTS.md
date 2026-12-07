@@ -311,6 +311,10 @@ port = connection.get("port", 1883)
 
 A field with `required: True` and no `default` is one the integrator must fill in. Until it has a value, the plugin's page in the Programmer says what is missing by the field's label ("Needs: Host"; platform releases after 0.41.0), and the AI assistant is told the same; a field its `visible_when` hides is not listed. OpenAVC still starts the plugin, so check for the value in `start()` and raise `PluginRefusal` when it is not set (section 6.1).
 
+### A Setting a New Version Adds
+
+A project saved before the plugin's update holds no value for a setting the new version adds. In platform releases after 0.41.0, `api.config` holds that setting's `default`, at its place (inside its group for a field in a group), and the settings form shows the same value; the project is not changed until the integrator next saves the plugin's settings. A value the saved config already holds is kept, an empty one or `null` included, and a field inside a group is left out when the saved config has the same key at the top level. On 0.41.0 and earlier the setting is missing until the settings are saved, so read every setting with the same fallback as its schema `default` (`api.config.get("retain", True)` for `"default": True`).
+
 ### Secrets (passwords, API keys, tokens)
 
 Declare every setting that holds a login, so OpenAVC keeps it on the system instead of in the project. A declared value is stored in the system's login file, and the project file holds the placeholder `<saved on this system>` in its place. A backup, an export, a template and the copies the cloud keeps then never contain it.
