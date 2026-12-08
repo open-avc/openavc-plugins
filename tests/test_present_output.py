@@ -394,3 +394,28 @@ async def test_kill_now_kills_the_encoder_and_its_pumps_without_waiting(tmp_path
     await asyncio.sleep(0.05)
     assert len(spawner.procs) == 2
     await ctl.stop()
+
+
+# ──── The software encoder on each platform ────
+
+
+def test_a_mac_encodes_in_software_with_videotoolbox(monkeypatch):
+    from integrations.present import encoders
+
+    # The Mac's ffmpeg build has no libopenh264; VideoToolbox in its software
+    # mode encodes there instead, in hardware whenever it can.
+    monkeypatch.setattr(encoders.sys, "platform", "darwin")
+    enc = asyncio.run(encoders.select_encoder("ffmpeg", "none"))
+    flags = encoders.encode_flags(enc, "2M", 60)
+    assert flags[flags.index("-c:v") + 1] == "h264_videotoolbox"
+    assert flags[flags.index("-allow_sw") + 1] == "1"
+
+
+def test_windows_and_linux_encode_in_software_with_openh264(monkeypatch):
+    from integrations.present import encoders
+
+    for plat in ("win32", "linux"):
+        monkeypatch.setattr(encoders.sys, "platform", plat)
+        enc = asyncio.run(encoders.select_encoder("ffmpeg", "none"))
+        flags = encoders.encode_flags(enc, "2M", 60)
+        assert flags[flags.index("-c:v") + 1] == "libopenh264"

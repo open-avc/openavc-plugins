@@ -32,7 +32,7 @@
         "integrations/present/README.md": "c2a6d80257ecc4ace2ec22a3c87c1dfdbfb222cf08a8d4a7764314fa278e9b87",
         "integrations/present/child_record.py": "546f971e65851d199f69f094cedb97bb88c8c8bc39f842a15fe7dff8defa1b35",
         "integrations/present/display_records.py": "1aa90a62d52695115066f68a40a6213ffaa66c5dc5cefb844c3dc75667fba12c",
-        "integrations/present/encoders.py": "8eb08c3f3e11683681a3126fdea7c9c5316575feb4ac5017ab162cb79e4fa242",
+        "integrations/present/encoders.py": "d050689a272bd03c191b5eb40b53a31fbbf8f18e2b5a5c8b2e3f0eb909838dba",
         "integrations/present/enum_outputs.ps1": "a9646fee2f56883a09c674400ee185f795b1d5d0a027c9fa152c691a76fa2587",
         "integrations/present/hostoutputs.py": "cda3fe37f70dad3968eea3bb74b589f83511642bb2b0eff6c0d06b7e6b39aaa6",
         "integrations/present/join_address.py": "0ecf8d9e7fe281a7e206e3005221f975e19c8d5f39344feedf881a9ff2f389a2",
@@ -44,8 +44,8 @@
         "integrations/present/panel/display.css": "ae58056cd8e270024b479ccf006572f318405acfa6a3b3515b6263b0fd2c76c8",
         "integrations/present/panel/display.html": "74c971a0529923fa81f60a5629dcee72cc14d895faef2e4818216f2033e4074c",
         "integrations/present/panel/display.js": "c5348255ea2d3271bfd5a206f9991730312a819fa398585cdec799446acc3966",
-        "integrations/present/plugin.json": "94b6cff77a1689efb2cb9dcadc8f58d09360a87cdbaf71959003be97adc08875",
-        "integrations/present/present_plugin.py": "aeb68fc8b32ebf090ab6da8d7d737c6aca85430358dee6587e5a0a9498c9e318",
+        "integrations/present/plugin.json": "4a936575278d991851eb9fabcad8962f8181663fbd710ce3b761140b4ad5bdb7",
+        "integrations/present/present_plugin.py": "3981c4e1f19b4adf96ec82732efff74de2a9e893d5d894cd6de969b2cc07311d",
         "integrations/present/sidecar.py": "98d060d31c426dde8322686839048cc6501bb0f9dfa8dca8901d17b1c9a907c1"
       }
     },
@@ -93,12 +93,12 @@
         "integrations/video_panel/panel/video_stream.css": "1cd83274d3b4ac754c46426c88f425e945430a6e219d43bd51e985dbd25e95fc",
         "integrations/video_panel/panel/video_stream.html": "84a4e946531f0aaf4d590d787c4b3eed21b20e11563c7a7c2c98932cd79cc4c9",
         "integrations/video_panel/panel/video_stream.js": "7572f830291de392dfe17912393a745435099a0268408b7c9f822c03ebd8e917",
-        "integrations/video_panel/plugin.json": "dd3c70ca0387de37a34a561c06789bae8b141b3bdf707b948af1dac1733ac169",
+        "integrations/video_panel/plugin.json": "b934af5b9dc47dd447407f00f9b57f5e4c60bd073608011b318abf915e7480e5",
         "integrations/video_panel/preview_sources.py": "a750823f25d11c7944d0ca1fd7b6e37f573eb073ae8941135498e37fb4304231",
         "integrations/video_panel/sidecar.py": "878def43c898306fb92c245d7bc8f53e3d0584eb67a77a582d4c583c255fa866",
         "integrations/video_panel/stream_records.py": "c5568884a625e77cb334398524334eb88b3263f3a00096a26525832f14638408",
-        "integrations/video_panel/transcode.py": "60524d0c30d2d91929df1b24eb73cd44caf2aceee7c8097b21b7eba2f9050d4e",
-        "integrations/video_panel/video_panel_plugin.py": "79deac5616216b9ce12e611167dc2b18574336977ad4ffc769580787efc084b9"
+        "integrations/video_panel/transcode.py": "f723f5ab88e07b7d7ef3d84e42b16e0d258013bd533a2cc7993980ad82524318",
+        "integrations/video_panel/video_panel_plugin.py": "1101d2c153ea3b68467e909ab1b050e0a5fb9778e68455f1a2bbc6f8c6f766fd"
       }
     }
   }

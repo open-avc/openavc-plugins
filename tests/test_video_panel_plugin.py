@@ -2149,7 +2149,7 @@ async def test_a_wedged_encoder_probe_cannot_hold_start_open(monkeypatch, tmp_pa
 
     try:
         await asyncio.wait_for(plugin.start(api), timeout=10.0)
-        assert plugin._encoder_cache == {"auto": tc.SOFTWARE_ENCODER}
+        assert plugin._encoder_cache == {"auto": tc.software_encoder()}
         assert any("software" in m for m, _lvl in api.logs)
         # The budget belongs to start() alone -- an edit made later gets the
         # full walk, because nothing is waiting on it.

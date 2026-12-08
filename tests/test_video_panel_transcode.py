@@ -157,7 +157,7 @@ def test_select_encoder_none_is_software_without_probing(monkeypatch):
     def boom(*a, **k):
         raise AssertionError("must not probe when hardware_accel=none")
     monkeypatch.setattr(tc, "list_encoders", boom)
-    assert asyncio.run(tc.select_encoder("ffmpeg", "none")) == tc.SOFTWARE_ENCODER
+    assert asyncio.run(tc.select_encoder("ffmpeg", "none")) == tc.software_encoder()
 
 
 def _stub_detection(monkeypatch, compiled, working):
@@ -177,7 +177,7 @@ def test_select_encoder_explicit_works(monkeypatch):
 def test_select_encoder_explicit_unavailable_falls_back_to_software(monkeypatch):
     # Compiled in, but the test-encode fails (no NVIDIA GPU here).
     _stub_detection(monkeypatch, compiled={"h264_nvenc"}, working=set())
-    assert asyncio.run(tc.select_encoder("ffmpeg", "nvenc")) == tc.SOFTWARE_ENCODER
+    assert asyncio.run(tc.select_encoder("ffmpeg", "nvenc")) == tc.software_encoder()
 
 
 def test_select_encoder_auto_picks_first_working_candidate(monkeypatch):
@@ -193,7 +193,7 @@ def test_select_encoder_auto_picks_first_working_candidate(monkeypatch):
 def test_select_encoder_auto_falls_back_to_software(monkeypatch):
     monkeypatch.setattr(tc, "platform_priority", lambda: ["h264_qsv", "h264_nvenc"])
     _stub_detection(monkeypatch, compiled={"h264_qsv", "h264_nvenc"}, working=set())
-    assert asyncio.run(tc.select_encoder("ffmpeg", "auto")) == tc.SOFTWARE_ENCODER
+    assert asyncio.run(tc.select_encoder("ffmpeg", "auto")) == tc.software_encoder()
 
 
 # ──── The probe's own child process ────
@@ -239,3 +239,31 @@ def test_a_cancelled_probe_does_not_leave_ffmpeg_running():
         return False
 
     assert asyncio.run(scenario()), "the probe's child outlived the cancelled probe"
+
+
+# ──── The software encoder on each platform ────
+
+
+def test_a_mac_encodes_in_software_with_videotoolbox(monkeypatch):
+    # The Mac's ffmpeg build has no libopenh264; VideoToolbox in its software
+    # mode encodes there instead, in hardware whenever it can.
+    monkeypatch.setattr(tc.sys, "platform", "darwin")
+    enc = asyncio.run(tc.select_encoder("ffmpeg", "none"))
+    flags = tc._encode_flags(enc, "2M", 60)
+    assert flags[flags.index("-c:v") + 1] == "h264_videotoolbox"
+    assert flags[flags.index("-allow_sw") + 1] == "1"
+
+
+def test_a_mac_with_no_hardware_encoder_falls_back_to_videotoolbox_software(monkeypatch):
+    monkeypatch.setattr(tc.sys, "platform", "darwin")
+    _stub_detection(monkeypatch, compiled={"h264_videotoolbox"}, working=set())
+    enc = asyncio.run(tc.select_encoder("ffmpeg", "auto"))
+    assert "-allow_sw" in tc._encode_flags(enc, "2M", 60)
+
+
+def test_windows_and_linux_encode_in_software_with_openh264(monkeypatch):
+    for plat in ("win32", "linux"):
+        monkeypatch.setattr(tc.sys, "platform", plat)
+        enc = asyncio.run(tc.select_encoder("ffmpeg", "none"))
+        flags = tc._encode_flags(enc, "2M", 60)
+        assert flags[flags.index("-c:v") + 1] == "libopenh264"

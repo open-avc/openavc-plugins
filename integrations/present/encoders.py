@@ -1,7 +1,8 @@
 """H.264 encoder selection for the Present output pipeline.
 
 The bundled ffmpeg is BtbN's LGPL build: no libx264/libx265 (those are GPL), so
-the software H.264 encoder is libopenh264 (Cisco, BSD). Hardware H.264 encoders
+the software H.264 encoder is libopenh264 (Cisco, BSD); on a Mac, whose LGPL
+build leaves it out, VideoToolbox's software mode. Hardware H.264 encoders
 (NVENC / QSV / AMF / MediaFoundation / VAAPI / V4L2 M2M) are compiled in, but
 each only runs when the matching GPU + driver is present. So rather than guess
 from the OS, we ask the binary which encoders it has (``ffmpeg -encoders``) and
@@ -20,8 +21,18 @@ import platform
 import re
 import sys
 
-# Always present in the LGPL build; works on every platform.
-SOFTWARE_ENCODER = "libopenh264"
+# The software H.264 encoder: libopenh264 in the LGPL builds installed on
+# Windows and Linux. The Mac's LGPL build leaves libopenh264 out, and encodes
+# with VideoToolbox in its software mode (-allow_sw 1), which still uses the
+# hardware encoder whenever one is free.
+OPENH264 = "libopenh264"
+VIDEOTOOLBOX_SOFTWARE = "h264_videotoolbox_sw"
+
+
+def software_encoder():
+    """The software H.264 encoder on this platform."""
+    return VIDEOTOOLBOX_SOFTWARE if sys.platform == "darwin" else OPENH264
+
 
 # VAAPI render node (Linux). The only encoder that needs an explicit device.
 VAAPI_DEVICE = "/dev/dri/renderD128"
@@ -42,7 +53,7 @@ _EXPLICIT = {
 }
 
 # Every encoder we know how to drive (for parsing `ffmpeg -encoders`).
-_KNOWN_ENCODERS = {SOFTWARE_ENCODER, *_EXPLICIT.values()}
+_KNOWN_ENCODERS = {OPENH264, *_EXPLICIT.values()}
 
 
 def platform_priority():
@@ -104,10 +115,12 @@ def encode_flags(encoder, bitrate, gop):
     if encoder == "h264_videotoolbox":
         return ["-c:v", "h264_videotoolbox", "-profile:v", "baseline",
                 "-realtime", "1", *rc]
-    # Unknown encoder: fall back to a plain software encode so we never emit a
-    # bogus -c:v.
-    return ["-c:v", SOFTWARE_ENCODER, "-profile:v", "constrained_baseline",
-            "-pix_fmt", "yuv420p", *rc]
+    if encoder == VIDEOTOOLBOX_SOFTWARE:
+        return ["-c:v", "h264_videotoolbox", "-allow_sw", "1",
+                "-profile:v", "baseline", "-realtime", "1", *rc]
+    # Unknown encoder: fall back to this platform's software encode so we
+    # never emit a bogus -c:v.
+    return encode_flags(software_encoder(), bitrate, gop)
 
 
 # ──── Encoder detection ────
@@ -168,7 +181,7 @@ async def select_encoder(ffmpeg_bin, hardware_accel="auto", log=None):
     """
     ha = (hardware_accel or "auto").strip().lower()
     if ha in ("none", ""):
-        return SOFTWARE_ENCODER
+        return software_encoder()
 
     compiled = await list_encoders(ffmpeg_bin)
 
@@ -177,15 +190,15 @@ async def select_encoder(ffmpeg_bin, hardware_accel="auto", log=None):
         if enc and enc in compiled and await test_encode(ffmpeg_bin, enc):
             return enc
         _log(log, f"hardware encoder for '{hardware_accel}' is unavailable on this "
-                  f"machine; using software ({SOFTWARE_ENCODER})", "warning")
-        return SOFTWARE_ENCODER
+                  f"machine; using software ({software_encoder()})", "warning")
+        return software_encoder()
 
     for enc in platform_priority():
         if enc in compiled and await test_encode(ffmpeg_bin, enc):
             _log(log, f"selected hardware H.264 encoder: {enc}", "info")
             return enc
-    _log(log, f"no hardware H.264 encoder available; using software ({SOFTWARE_ENCODER})", "info")
-    return SOFTWARE_ENCODER
+    _log(log, f"no hardware H.264 encoder available; using software ({software_encoder()})", "info")
+    return software_encoder()
 
 
 def _log(log, msg, level):

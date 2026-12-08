@@ -272,7 +272,7 @@ class VideoPanelPlugin:
     PLUGIN_INFO = {
         "id": "video_panel",
         "name": "Video Panel",
-        "version": "0.23.8",
+        "version": "0.23.9",
         "author": "OpenAVC",
         "description": "Show H.264 and H.265 video streams (IP cameras and other RTSP sources) on the panel.",
         "category": "integration",
@@ -965,15 +965,15 @@ class VideoPanelPlugin:
         if self._encoder_deadline is not None:
             left = self._encoder_deadline - time.monotonic()
             if left <= 0:
-                self._encoder_cache[ha] = transcode.SOFTWARE_ENCODER
-                return transcode.SOFTWARE_ENCODER
+                self._encoder_cache[ha] = transcode.software_encoder()
+                return transcode.software_encoder()
         try:
             picked = await self._detect_encoder(ha, left)
         except asyncio.TimeoutError:
-            picked = transcode.SOFTWARE_ENCODER
+            picked = transcode.software_encoder()
             self.api.log(
                 "hardware encoder detection is taking too long on this machine; "
-                f"using software ({transcode.SOFTWARE_ENCODER})",
+                f"using software ({transcode.software_encoder()})",
                 "warning",
             )
         self._encoder_cache[ha] = picked
