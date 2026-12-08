@@ -103,7 +103,7 @@ PLUGIN_INFO = {
 ```python
 PLUGIN_INFO = {
     # ... required fields ...
-    "platforms": ["all"],           # win_x64 | linux_x64 | linux_arm64 | all
+    "platforms": ["all"],           # win_x64 | linux_x64 | linux_arm64 | mac_arm64 | mac_x64 | all
     "min_openavc_version": "0.3.0", # Minimum compatible OpenAVC version
     "dependencies": [],             # pip packages (must be MIT-compatible)
     "native_dependencies": [],      # Platform-level SDKs (see section 11)
@@ -509,7 +509,7 @@ await api.save_config({"broker_host": "new-broker.example.com", "broker_port": 1
 plugin_id = api.plugin_id  # "my_plugin"
 
 # Current platform
-platform = api.platform  # "win_x64", "linux_x64", or "linux_arm64"
+platform = api.platform  # "win_x64", "linux_x64", "linux_arm64", "mac_arm64", "mac_x64" or "unknown"
 
 # Log a message (appears in Programmer IDE System Log)
 api.log("Connected to broker", level="info")  # level: "info", "warning", "error", "debug"
@@ -1795,7 +1795,7 @@ python scripts/build_manifest.py --check              # Verify manifest.json is 
 The validator judges what a plugin declares by OpenAVC's own rules, the ones that refuse a plugin when it is enabled, and reports each problem in the words OpenAVC uses. It reads the plugin's source without running it, from the file OpenAVC would take the class from. Two of OpenAVC's checks are left out: whether the machine running the validator is one the plugin lists (or a new enough OpenAVC), and whether a `MACRO_ACTIONS` or `SCRIPT_API` handler is an async method of the class.
 
 It checks:
-- `PLUGIN_INFO`: required fields, the id (lowercase letters, digits and underscores), an MIT-compatible license, category, capabilities, `guest_alias`, `network_ports`, and that `platforms` lists only `win_x64`, `linux_x64`, `linux_arm64` or `all`
+- `PLUGIN_INFO`: required fields, the id (lowercase letters, digits and underscores), an MIT-compatible license, category, capabilities, `guest_alias`, `network_ports`, and that `platforms` lists only `win_x64`, `linux_x64`, `linux_arm64`, `mac_arm64`, `mac_x64` or `all`. A Mac reports `mac_arm64` (Apple silicon) or `mac_x64` (Intel) in platform releases after 0.41.0, and `unknown` before, so a plugin that names a Mac download, or lists only Mac ids, reaches a Mac only from that release
 - `CONFIG_SCHEMA` (each field a dict, a group's `fields` included), `CONFIG_SECRETS`, `MACRO_ACTIONS`, `SCRIPT_API` and `EXTENSIONS`, as OpenAVC checks them when the plugin is enabled
 - A plugin ID that starts with a letter, a semver version, and plain dependency strings
 - `CONFIG_SCHEMA` field types, `secret` set to `True` or `False` only, and a warning for a `mapping_list` column that holds a login

@@ -378,9 +378,10 @@ def test_capabilities():
 def test_platforms():
     assert _check_info(_info(platforms=["all", "linux_arm64"])) == ([], [])
     assert _check_info(_info(platforms="all"))[0] == ["PLUGIN_INFO: platforms must be a list"]
-    assert _check_info(_info(platforms=["mac_arm64"]))[0] == [
-        "PLUGIN_INFO: Unknown platforms: ['mac_arm64']; each must be one of "
-        "['all', 'linux_arm64', 'linux_x64', 'win_x64']"
+    assert _check_info(_info(platforms=["mac_arm64", "mac_x64"])) == ([], [])
+    assert _check_info(_info(platforms=["macos"]))[0] == [
+        "PLUGIN_INFO: Unknown platforms: ['macos']; each must be one of "
+        "['all', 'linux_arm64', 'linux_x64', 'mac_arm64', 'mac_x64', 'win_x64']"
     ]
 
 
@@ -467,7 +468,7 @@ def test_every_field_check_in_its_order():
         "PLUGIN_INFO: Unknown capabilities: ['x']",
         "PLUGIN_INFO: guest_alias 'api' is a reserved platform path",
         "PLUGIN_INFO: Unknown platforms: ['y']; each must be one of "
-        "['all', 'linux_arm64', 'linux_x64', 'win_x64']",
+        "['all', 'linux_arm64', 'linux_x64', 'mac_arm64', 'mac_x64', 'win_x64']",
         "PLUGIN_INFO: unsafe dependency '-e .' -- must be a plain 'package' or "
         "'package>=x.y' requirement (no URLs, VCS, pip options, or '@' direct references)",
     ]
@@ -1514,7 +1515,8 @@ def test_a_source_too_deep_to_read_is_that_plugins_error(tmp_path, src, raised):
 
 @pytest.mark.parametrize("platforms, error", [
     (["linux_x64", "macos"],
-     "Unknown platforms: ['macos']; each must be one of ['all', 'linux_arm64', 'linux_x64', 'win_x64']"),
+     "Unknown platforms: ['macos']; each must be one of "
+     "['all', 'linux_arm64', 'linux_x64', 'mac_arm64', 'mac_x64', 'win_x64']"),
     ([], "platforms lists no platform; list 'all' or each platform the plugin runs on"),
     ("all", "platforms must be a list"),
 ])
