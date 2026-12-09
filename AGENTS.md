@@ -114,6 +114,8 @@ PLUGIN_INFO = {
 }
 ```
 
+A plugin whose `platforms` leave out the system it would be installed on is not installed there, however it arrives: Browse says which platforms it runs on and greys **Install**, and the installer refuses it for the AI assistant and for a project's bundle (platform releases after 0.41.0; an earlier one installs it and lists it as incompatible). Its updates are offered only where the new version's `platforms` include the system, so list a platform once the plugin works there.
+
 ### `usage` (Markdown)
 
 The `usage` field renders below the description on the plugin's detail page in the Programmer IDE as a **How to Use** section. Use it to tell users where to actually use the plugin — most won't read the README.
