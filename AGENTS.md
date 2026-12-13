@@ -76,7 +76,7 @@ category/
 - A project with a device on one of them lists the plugin among what it depends on, so an export bundles the plugin.
 - A driver file can't import the plugin's modules. It reaches the plugin as it would reach equipment, for example a TCP port the plugin listens on at `127.0.0.1`.
 
-The plugin adds a device of one of its drivers with `api.add_device()` (section 5.3). The `drivers` folder is read by platform releases after 0.41.0; an earlier one ignores it.
+The plugin adds a device of one of its drivers with `api.add_device()` (section 5.3). The `drivers` folder is read by platform 0.42.0 and later; an earlier one ignores it.
 
 ---
 
@@ -114,7 +114,7 @@ PLUGIN_INFO = {
 }
 ```
 
-A plugin whose `platforms` leave out the system it would be installed on is not installed there, however it arrives: Browse says which platforms it runs on and greys **Install**, and the installer refuses it for the AI assistant and for a project's bundle (platform releases after 0.41.0; an earlier one installs it and lists it as incompatible). Its updates are offered only where the new version's `platforms` include the system, so list a platform once the plugin works there.
+A plugin whose `platforms` leave out the system it would be installed on is not installed there, however it arrives: Browse says which platforms it runs on and greys **Install**, and the installer refuses it for the AI assistant and for a project's bundle (platform 0.42.0 and later; an earlier one installs it and lists it as incompatible). Its updates are offered only where the new version's `platforms` include the system, so list a platform once the plugin works there.
 
 ### `usage` (Markdown)
 
@@ -153,7 +153,7 @@ A capability is a declaration for the integrator to review before installing you
 | `network_listen` | Declares that the plugin listens on network ports; gates `mdns_browse(service_types, duration=5.0)` (LAN service discovery via the platform's mDNS listener; feature-detect with `getattr` — added in platform 0.16.0) and `PLUGIN_INFO["network_ports"]` (below) |
 | `usb_access` | Declares that the plugin opens USB devices itself (nothing checks it: the plugin uses its own library) |
 | `http_endpoints` | `register_router()` — mount HTTP routes under `/api/plugins/<id>/ext/*`; also gates `proxy_to()` (outbound requests) and `viewer_access()` (where a caller is, and what may be sent to them — added in platform 0.31.0; feature-detect with `getattr`) |
-| `guest_endpoints` | `register_guest_router()` — mount **unauthenticated** HTTP routes under `/api/plugins/<id>/guest/*`; also gates `mint_guest_token()`/`verify_guest_token()`, `guest_path()` (where guests reach the plugin; platform releases after 0.41.0, feature-detect with `getattr`) and the PLUGIN_INFO `guest_alias` short route (added in platform 0.23.0; see HTTP Endpoints below) |
+| `guest_endpoints` | `register_guest_router()` — mount **unauthenticated** HTTP routes under `/api/plugins/<id>/guest/*`; also gates `mint_guest_token()`/`verify_guest_token()`, `guest_path()` (where guests reach the plugin; platform 0.42.0 and later, feature-detect with `getattr`) and the PLUGIN_INFO `guest_alias` short route (added in platform 0.23.0; see HTTP Endpoints below) |
 
 `state_write` and `variable_write` are independent. `state_write` lets a plugin write its own namespaced state (e.g., `plugin.my_plugin.connected`). `variable_write` lets a plugin write user variables (`var.*`) — shared room-logic state. Most plugins need only `state_write`. Declare `variable_write` only when the plugin explicitly contributes to user-variable state, e.g., a sensor reporting occupancy into `var.room_occupied` or a bridge mirroring an external system. A `var.*` key the plugin *creates* (one that didn't already exist) is removed on stop/uninstall; writing to a variable already declared in the project leaves it intact.
 
@@ -299,7 +299,7 @@ CONFIG_SCHEMA = {
 
 ### Settings that name a macro or a device
 
-Before a macro or a device is deleted, OpenAVC lists what still uses it, and a plugin's settings are part of that list (platform releases after 0.41.0). A `macro_ref` field with a macro chosen, a `device_ref` field with a device chosen, and a `state_key` field holding one of a device's keys (`device.<id>.<property>`) are listed under their label, at the top level, in a `group` (`"Connection, When Lost"`) or as a `mapping_list` column (`"Inbound, row 2, Macro"`). A `command_ref` field names a command, not its device: the `device_ref` beside it is the one a device delete lists. A field its `visible_when` hides is not listed: the settings form keeps a hidden field's value, and the plugin should act only on what the form shows. A layout no schema describes (a control surface's keys) names its macros, devices and state keys through the optional `config_references` class method (section 6).
+Before a macro or a device is deleted, OpenAVC lists what still uses it, and a plugin's settings are part of that list (platform 0.42.0 and later). A `macro_ref` field with a macro chosen, a `device_ref` field with a device chosen, and a `state_key` field holding one of a device's keys (`device.<id>.<property>`) are listed under their label, at the top level, in a `group` (`"Connection, When Lost"`) or as a `mapping_list` column (`"Inbound, row 2, Macro"`). A `command_ref` field names a command, not its device: the `device_ref` beside it is the one a device delete lists. A field its `visible_when` hides is not listed: the settings form keeps a hidden field's value, and the plugin should act only on what the form shows. A layout no schema describes (a control surface's keys) names its macros, devices and state keys through the optional `config_references` class method (section 6).
 
 ### Groups and Required Settings
 
@@ -311,11 +311,11 @@ host = connection.get("host")
 port = connection.get("port", 1883)
 ```
 
-A field with `required: True` and no `default` is one the integrator must fill in. Until it has a value, the plugin's page in the Programmer says what is missing by the field's label ("Needs: Host"; platform releases after 0.41.0), and the AI assistant is told the same; a field its `visible_when` hides is not listed. OpenAVC still starts the plugin, so check for the value in `start()` and raise `PluginRefusal` when it is not set (section 6.1).
+A field with `required: True` and no `default` is one the integrator must fill in. Until it has a value, the plugin's page in the Programmer says what is missing by the field's label ("Needs: Host"; platform 0.42.0 and later), and the AI assistant is told the same; a field its `visible_when` hides is not listed. OpenAVC still starts the plugin, so check for the value in `start()` and raise `PluginRefusal` when it is not set (section 6.1).
 
 ### A Setting a New Version Adds
 
-A project saved before the plugin's update holds no value for a setting the new version adds. In platform releases after 0.41.0, `api.config` holds that setting's `default`, at its place (inside its group for a field in a group), and the settings form shows the same value; the project is not changed until the integrator next saves the plugin's settings. A value the saved config already holds is kept, an empty one or `null` included, and a field inside a group is left out when the saved config has the same key at the top level. A `default` of the wrong type for its field (`"5"` for an `integer`) is never filled, since a save refuses it: give each `default` the field's own type. On 0.41.0 and earlier the setting is missing until the settings are saved, so read every setting with the same fallback as its schema `default` (`api.config.get("retain", True)` for `"default": True`).
+A project saved before the plugin's update holds no value for a setting the new version adds. From platform 0.42.0, `api.config` holds that setting's `default`, at its place (inside its group for a field in a group), and the settings form shows the same value; the project is not changed until the integrator next saves the plugin's settings. A value the saved config already holds is kept, an empty one or `null` included, and a field inside a group is left out when the saved config has the same key at the top level. A `default` of the wrong type for its field (`"5"` for an `integer`) is never filled, since a save refuses it: give each `default` the field's own type. On 0.41.0 and earlier the setting is missing until the settings are saved, so read every setting with the same fallback as its schema `default` (`api.config.get("retain", True)` for `"default": True`).
 
 ### Secrets (passwords, API keys, tokens)
 
@@ -456,7 +456,7 @@ result = await api.device_command("projector1", "power_on")
 result = await api.device_command("switcher1", "set_input", {"input": 3})
 
 # Add a device of a driver in the plugin's own drivers folder (no capability;
-# platform releases after 0.41.0, feature-detect with getattr)
+# platform 0.42.0 and later, feature-detect with getattr)
 await api.add_device(
     "my_plugin_gateway", "lighting_gateway", "Lighting Gateway", {"host": "127.0.0.1", "port": 9000},
 )
@@ -652,7 +652,7 @@ asks `api.guest_path()` each time it shows it, rather than building
 and `/api/plugins/my_plugin/guest` when another plugin or a server route
 already had `/myshare` when yours started. Inside `start()` it answers the
 short address, which the platform sets up right after `start()` returns.
-Platform releases after 0.41.0; a plugin that also runs on earlier releases
+Platform 0.42.0 and later; a plugin that also runs on earlier releases
 feature-detects it:
 
 ```python
@@ -730,7 +730,7 @@ that trips over a missing attribute costs a log line and nothing more.
 
 #### 6.1.1 Why the plugin is stopped
 
-In platform releases after 0.41.0, a `stop()` that declares a `reason`
+From platform 0.42.0, a `stop()` that declares a `reason`
 parameter is handed why the platform is stopping the plugin:
 
 | `reason` | When |
@@ -988,7 +988,7 @@ takes no other fields, and only `video_panel` has a reason to ask for it.
 
 #### 7.2.1 A page of the plugin's own (`renderer: "page"`)
 
-For an editor or a dashboard the built-in kinds cannot draw, the plugin ships its own HTML page. The IDE lists the view in the sidebar and shows the page in a sandboxed iframe that fills the view. Platform releases after 0.41.0; an earlier one lists the view and says its renderer is not supported.
+For an editor or a dashboard the built-in kinds cannot draw, the plugin ships its own HTML page. The IDE lists the view in the sidebar and shows the page in a sandboxed iframe that fills the view. Platform 0.42.0 and later; an earlier one lists the view and says its renderer is not supported.
 
 ```python
 EXTENSIONS = {
@@ -1601,9 +1601,9 @@ PLUGIN_INFO = {
 
 **Pip dependencies** are listed in `"dependencies"` and installed automatically to `plugin_repo/.deps/`. Each entry must be a plain requirement — `package`, `package>=1.2`, `package[extra]`, optionally with an environment marker. URLs, VCS specs (`git+...`), `@ url` direct references, and pip options (anything starting with `-`) are rejected by `validate.py` and refused at install time, because they would let install-time code run from an attacker-chosen index or repo.
 
-Every plugin shares the one `.deps` folder. A package already there, or one OpenAVC itself comes with (`httpx`, `pyserial` and `PyYAML` among them), is used as it is, whatever version you ask for; when its version does not meet what you ask for, the plugin's page in the Programmer says so (in releases after OpenAVC 0.41.0). Ask for the widest range your plugin works with rather than an exact version.
+Every plugin shares the one `.deps` folder. A package already there, or one OpenAVC itself comes with (`httpx`, `pyserial` and `PyYAML` among them), is used as it is, whatever version you ask for; when its version does not meet what you ask for, the plugin's page in the Programmer says so (from OpenAVC 0.42.0). Ask for the widest range your plugin works with rather than an exact version.
 
-In releases after OpenAVC 0.41.0, a dependency that could not be installed (no internet connection, no release or download for the system, a failed native-library install) does not stop the install. The plugin is installed, can be enabled, and its page names each package and why under **Needs Attention**, with a **Retry** that installs them again. So import a pip dependency inside `start()` or where it is used, and raise `PluginRefusal` naming what is missing when the import fails: a plugin that imports it at the top of its module does not load at all until the package is there.
+From OpenAVC 0.42.0, a dependency that could not be installed (no internet connection, no release or download for the system, a failed native-library install) does not stop the install. The plugin is installed, can be enabled, and its page names each package and why under **Needs Attention**, with a **Retry** that installs them again. So import a pip dependency inside `start()` or where it is used, and raise `PluginRefusal` naming what is missing when the import fails: a plugin that imports it at the top of its module does not load at all until the package is there.
 
 **Write `min_openavc_version`, `dependencies` and `native_dependencies` out as values in `PLUGIN_INFO`**, in the file that defines the plugin class. The installer reads them from the source, without running the plugin, before it installs anything: a value built by code (a function call, a list assembled at import) cannot be read there, so nothing is installed for it and the version is not checked until the plugin is enabled.
 
@@ -1797,7 +1797,7 @@ python scripts/build_manifest.py --check              # Verify manifest.json is 
 The validator judges what a plugin declares by OpenAVC's own rules, the ones that refuse a plugin when it is enabled, and reports each problem in the words OpenAVC uses. It reads the plugin's source without running it, from the file OpenAVC would take the class from. Two of OpenAVC's checks are left out: whether the machine running the validator is one the plugin lists (or a new enough OpenAVC), and whether a `MACRO_ACTIONS` or `SCRIPT_API` handler is an async method of the class.
 
 It checks:
-- `PLUGIN_INFO`: required fields, the id (lowercase letters, digits and underscores), an MIT-compatible license, category, capabilities, `guest_alias`, `network_ports`, and that `platforms` lists only `win_x64`, `linux_x64`, `linux_arm64`, `mac_arm64`, `mac_x64` or `all`. A Mac reports `mac_arm64` (Apple silicon) or `mac_x64` (Intel) in platform releases after 0.41.0, and `unknown` before, so a plugin that names a Mac download, or lists only Mac ids, reaches a Mac only from that release
+- `PLUGIN_INFO`: required fields, the id (lowercase letters, digits and underscores), an MIT-compatible license, category, capabilities, `guest_alias`, `network_ports`, and that `platforms` lists only `win_x64`, `linux_x64`, `linux_arm64`, `mac_arm64`, `mac_x64` or `all`. A Mac reports `mac_arm64` (Apple silicon) or `mac_x64` (Intel) from platform 0.42.0, and `unknown` before, so a plugin that names a Mac download, or lists only Mac ids, reaches a Mac only from that release
 - `CONFIG_SCHEMA` (each field a dict, a group's `fields` included), `CONFIG_SECRETS`, `MACRO_ACTIONS`, `SCRIPT_API` and `EXTENSIONS`, as OpenAVC checks them when the plugin is enabled
 - A plugin ID that starts with a letter, a semver version, and plain dependency strings
 - `CONFIG_SCHEMA` field types, `secret` set to `True` or `False` only, and a warning for a `mapping_list` column that holds a login
