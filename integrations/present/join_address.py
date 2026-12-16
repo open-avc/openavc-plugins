@@ -22,6 +22,8 @@ _IP_CACHE_SECONDS = 60.0
 # Accept connections from as one address when it is Any network, and on an
 # OpenAVC from before api.listen_address.
 EVERY_ADAPTER = "0.0.0.0"
+# What api.listen_address answers when nothing on the network can connect.
+LOOPBACK = "127.0.0.1"
 
 
 class JoinAddress:
@@ -95,15 +97,17 @@ class JoinAddress:
     # ──── The host ────
 
     def listen_host(self):
-        """Where the sidecar's ports for the network listen: Settings >
-        Network > Accept connections from as one address. EVERY_ADAPTER for
-        Any network, the chosen adapter's address for one adapter, 127.0.0.1
-        when nothing on the network can connect; EVERY_ADAPTER on an OpenAVC
-        from before api.listen_address."""
+        """Where the sidecar's ports for the network listen: the adapter
+        Settings > Network > Accept connections from chose, else
+        EVERY_ADAPTER (Any network, an OpenAVC from before
+        api.listen_address, and This computer only, whose own browser reaches
+        the media at this computer's network address, which a loopback-only
+        port would not answer)."""
         try:
-            return (self._listen_address() if self._listen_address else "") or EVERY_ADAPTER
+            host = (self._listen_address() if self._listen_address else "") or EVERY_ADAPTER
         except Exception:
             return EVERY_ADAPTER
+        return EVERY_ADAPTER if host == LOOPBACK else host
 
     def bind(self, port):
         """A MediaMTX address for one of the sidecar's ports for the network:

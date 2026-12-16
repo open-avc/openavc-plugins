@@ -84,9 +84,12 @@ button or the browser's own stop-sharing bar.
 audio on Windows when sharing the entire screen). Firefox and Safari share
 video only.
 
-By default the connect card shows the server's detected LAN address. If
-guests reach the server at a different address (multiple networks, VLANs, a
-DNS name), set **Join Address** in the plugin's configuration. With HTTPS
+By default the connect card shows the server's detected LAN address, or, from
+OpenAVC 0.42.1, the address of the adapter chosen under Settings > Network >
+**Accept connections from**; with one adapter chosen, the SRT and WebRTC ports
+are open on that adapter only (RTSP stays on every address). If guests reach
+the server at a different address (multiple networks, VLANs, a DNS name), set
+**Join Address** in the plugin's configuration. With HTTPS
 enabled the card shows the full `https://` address on purpose: it works in
 every browser as typed, including browsers set to "always use secure
 connections", which mangle a bare `host:port` address into a broken

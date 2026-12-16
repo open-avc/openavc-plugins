@@ -1,11 +1,14 @@
 """
-Present's and Video Panel's media ports for the network listen where Settings >
-Network > Accept connections from allows, and the address they give browsers
-and guests is the one they listen on.
+With one adapter chosen under Settings > Network > Accept connections from,
+Present's and Video Panel's media ports for the network listen on that adapter,
+and the address they give browsers and guests is that adapter's.
 
 The platform answers `api.listen_address()`: "0.0.0.0" for Any network, the
 chosen adapter's address for one adapter, "127.0.0.1" when nothing on the
-network can connect. An OpenAVC without it leaves every adapter, as before.
+network can connect. Any network, This computer only (a browser on this
+computer reaches the media at its network address) and an OpenAVC without it
+leave every adapter, as before. Present's RTSP port is on every address
+whatever the choice: its own encoders publish to it at 127.0.0.1.
 
 Run from the openavc-plugins root: pytest tests/test_media_listen_address.py -v
 """
@@ -64,10 +67,10 @@ def _video_panel(answer):
 
 # (what the platform answers, where the media ports listen, the host given out)
 CASES = [
-    (None, "", DETECTED),             # an OpenAVC from before listen_address
-    ("0.0.0.0", "", DETECTED),        # Any network
-    (ADAPTER, ADAPTER, ADAPTER),      # one adapter
-    ("127.0.0.1", "127.0.0.1", "127.0.0.1"),  # This computer only
+    (None, "", DETECTED),           # an OpenAVC from before listen_address
+    ("0.0.0.0", "", DETECTED),      # Any network
+    (ADAPTER, ADAPTER, ADAPTER),    # one adapter
+    ("127.0.0.1", "", DETECTED),    # This computer only, or the adapter unplugged
 ]
 
 
@@ -75,10 +78,22 @@ CASES = [
 def test_present_listens_and_sends_guests_where_the_choice_allows(answer, bound, given):
     plugin = _present(answer)
     config = yaml.safe_load(plugin._render_config())
-    for key in ("rtspAddress", "srtAddress", "webrtcLocalUDPAddress"):
+    for key in ("srtAddress", "webrtcLocalUDPAddress"):
         assert config[key].rsplit(":", 1)[0] == bound, key
     assert config["webrtcAdditionalHosts"] == [given]
     assert plugin._join_host() == given
+
+
+@pytest.mark.parametrize(("answer", "bound", "given"), CASES)
+def test_present_keeps_rtsp_on_every_address_for_its_own_encoders(answer, bound, given):
+    """The stream-display encoders and the ingest publish to
+    rtsp://127.0.0.1:8554, which a port on the adapter's address alone
+    would refuse."""
+    plugin = _present(answer)
+    config = yaml.safe_load(plugin._render_config())
+    assert config["rtspAddress"] == ":8554"
+    publisher = next(u for u in config["authInternalUsers"] if u["user"] == "any" and u.get("ips"))
+    assert "127.0.0.1" in publisher["ips"]
 
 
 def test_present_keeps_a_join_address_someone_typed():

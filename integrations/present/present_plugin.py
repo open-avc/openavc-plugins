@@ -212,7 +212,7 @@ class PresentPlugin:
     PLUGIN_INFO = {
         "id": "present",
         "name": "Present",
-        "version": "0.7.13",
+        "version": "0.7.14",
         "author": "OpenAVC",
         "description": "Wireless presentation: share a laptop screen from the browser to the space's displays.",
         "category": "integration",
@@ -1678,14 +1678,16 @@ class PresentPlugin:
             "api: true\n"
             f"apiAddress: {_API_HOST}:{_API_PORT}\n"
             "\n"
-            # RTSP and SRT face the network Settings > Network > Accept
-            # connections from allows (join_address.bind), and with the WebRTC
-            # media port, nothing else. They face it so hardware decoders can pull the
+            # RTSP and SRT face the network (SRT and the WebRTC media port only
+            # the adapter Accept connections from chose: join_address.bind) so
+            # hardware decoders can pull the
             # stream-display outputs; what they may pull is limited to out/*
             # by the anonymous user below. RTSP is TCP-only: one predictable
             # port for the network guide instead of a UDP RTP port range.
             "rtsp: true\n"
-            f"rtspAddress: {self._join_address.bind(_RTSP_PORT)}\n"
+            # RTSP stays on every address: the stream-display encoders and
+            # the ingest publish to it at 127.0.0.1.
+            f"rtspAddress: :{_RTSP_PORT}\n"
             "rtspTransports: [tcp]\n"
             'rtspEncryption: "no"\n'
             "srt: true\n"

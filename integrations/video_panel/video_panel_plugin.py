@@ -86,6 +86,8 @@ _IP_CACHE_SECONDS = 60.0
 # Accept connections from as one address when it is Any network, and on an
 # OpenAVC from before api.listen_address.
 _EVERY_ADAPTER = "0.0.0.0"
+# What api.listen_address answers when nothing on the network can connect.
+_LOOPBACK = "127.0.0.1"
 
 _MEDIAMTX_VERSION = "1.18.2"
 _SIDECAR_USER = "openavc"
@@ -275,7 +277,7 @@ class VideoPanelPlugin:
     PLUGIN_INFO = {
         "id": "video_panel",
         "name": "Video Panel",
-        "version": "0.23.10",
+        "version": "0.23.11",
         "author": "OpenAVC",
         "description": "Show H.264 and H.265 video streams (IP cameras and other RTSP sources) on the panel.",
         "category": "integration",
@@ -1914,16 +1916,18 @@ class VideoPanelPlugin:
         )
 
     def _listen_host(self):
-        """Settings > Network > Accept connections from as one address
-        (api.listen_address, OpenAVC 0.42.1 and later): _EVERY_ADAPTER for Any
-        network, the chosen adapter's address, or 127.0.0.1 when nothing on
-        the network can connect. _EVERY_ADAPTER before the plugin starts and
-        on an earlier OpenAVC."""
+        """Where the WebRTC media port listens: the adapter Settings > Network
+        > Accept connections from chose (api.listen_address, OpenAVC 0.42.1
+        and later), else _EVERY_ADAPTER (Any network, an earlier OpenAVC, and
+        This computer only, whose own panel reaches the media at this
+        computer's network address, which a loopback-only port would not
+        answer)."""
         read = getattr(getattr(self, "api", None), "listen_address", None)
         try:
-            return (read() if read is not None else "") or _EVERY_ADAPTER
+            host = (read() if read is not None else "") or _EVERY_ADAPTER
         except Exception:
             return _EVERY_ADAPTER
+        return _EVERY_ADAPTER if host == _LOOPBACK else host
 
     def _advertised_host(self, listening):
         """The address browsers are given for the media: the one the media
