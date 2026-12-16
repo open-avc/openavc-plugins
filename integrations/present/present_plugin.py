@@ -212,7 +212,7 @@ class PresentPlugin:
     PLUGIN_INFO = {
         "id": "present",
         "name": "Present",
-        "version": "0.7.12",
+        "version": "0.7.13",
         "author": "OpenAVC",
         "description": "Wireless presentation: share a laptop screen from the browser to the space's displays.",
         "category": "integration",
@@ -440,7 +440,7 @@ class PresentPlugin:
         self._presence = {}  # presenter_name -> since_epoch
         self._code = ("", 0.0)  # (join code, rotated_at monotonic)
         self._labels = {}  # presenter slug -> the display name the guest typed
-        self._join_address = join_address.JoinAddress(self._guest_path)
+        self._join_address = join_address.JoinAddress(self._guest_path, self._listen_address)
         self._rendered_join_host = None  # join host baked into the sidecar config
         # Stream-display output pipeline:
         self._controllers = {}  # display_id -> output.OutputController
@@ -726,6 +726,13 @@ class PresentPlugin:
             self._join_host(),
             lambda: self.api.state_get("system.cloud.cert_status"),
         )
+
+    def _listen_address(self):
+        """Settings > Network > Accept connections from as one address
+        (api.listen_address, OpenAVC 0.42.1 and later), or "" before the
+        plugin starts and on an earlier OpenAVC."""
+        read = getattr(self.api, "listen_address", None)
+        return read() if read is not None else ""
 
     def _join_host(self):
         """The host guests reach this instance at (join_address.JoinAddress.host)."""
@@ -1671,16 +1678,18 @@ class PresentPlugin:
             "api: true\n"
             f"apiAddress: {_API_HOST}:{_API_PORT}\n"
             "\n"
-            # RTSP and SRT face the LAN so hardware decoders can pull the
+            # RTSP and SRT face the network Settings > Network > Accept
+            # connections from allows (join_address.bind), and with the WebRTC
+            # media port, nothing else. They face it so hardware decoders can pull the
             # stream-display outputs; what they may pull is limited to out/*
             # by the anonymous user below. RTSP is TCP-only: one predictable
             # port for the network guide instead of a UDP RTP port range.
             "rtsp: true\n"
-            f"rtspAddress: :{_RTSP_PORT}\n"
+            f"rtspAddress: {self._join_address.bind(_RTSP_PORT)}\n"
             "rtspTransports: [tcp]\n"
             'rtspEncryption: "no"\n'
             "srt: true\n"
-            f"srtAddress: :{_SRT_PORT}\n"
+            f"srtAddress: {self._join_address.bind(_SRT_PORT)}\n"
             "rtmp: false\n"
             "hls: false\n"
             "metrics: false\n"
@@ -1689,7 +1698,7 @@ class PresentPlugin:
             "\n"
             "webrtc: true\n"
             f"webrtcAddress: {_WEBRTC_HOST}:{_WEBRTC_PORT}\n"
-            f"webrtcLocalUDPAddress: :{_WEBRTC_UDP_PORT}\n"
+            f"webrtcLocalUDPAddress: {self._join_address.bind(_WEBRTC_UDP_PORT)}\n"
             f"webrtcAdditionalHosts: [{advertised}]\n"
             "\n"
             # MediaMTX picks the FIRST entry whose credentials and source IP

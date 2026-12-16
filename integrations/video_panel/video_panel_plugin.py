@@ -83,6 +83,9 @@ _STATUS_POLL_SECONDS = 5.0
 # The auto-detected LAN address (advertised to WebRTC clients) is re-resolved
 # at most this often.
 _IP_CACHE_SECONDS = 60.0
+# Accept connections from as one address when it is Any network, and on an
+# OpenAVC from before api.listen_address.
+_EVERY_ADAPTER = "0.0.0.0"
 
 _MEDIAMTX_VERSION = "1.18.2"
 _SIDECAR_USER = "openavc"
@@ -272,7 +275,7 @@ class VideoPanelPlugin:
     PLUGIN_INFO = {
         "id": "video_panel",
         "name": "Video Panel",
-        "version": "0.23.9",
+        "version": "0.23.10",
         "author": "OpenAVC",
         "description": "Show H.264 and H.265 video streams (IP cameras and other RTSP sources) on the panel.",
         "category": "integration",
@@ -767,7 +770,7 @@ class VideoPanelPlugin:
         next plugin restart."""
         if self._supervisor is None or not self._supervisor.running:
             return False
-        host = self._detect_local_ip()
+        host = self._advertised_host(self._listen_host())
         if host == self._rendered_host:
             return False
         self.api.log(
@@ -1846,8 +1849,12 @@ class VideoPanelPlugin:
         # and WHEP playback wedges. Advertising the detected LAN address keeps
         # a reachable candidate in every offer; the status poll rewrites this
         # file and bounces the sidecar when that address changes.
-        host = self._detect_local_ip()
+        listening = self._listen_host()
+        host = self._advertised_host(listening)
         self._rendered_host = host
+        # The media port listens where Settings > Network > Accept connections
+        # from allows; ":<port>" is every adapter.
+        media_udp = f"{'' if listening == _EVERY_ADAPTER else listening}:{_WEBRTC_UDP_PORT}"
         # MediaMTX 1.18.x uses true/false booleans (not yes/no). The password is
         # hex (token_hex) and single-quoted, so it is always a safe YAML scalar.
         return (
@@ -1880,7 +1887,7 @@ class VideoPanelPlugin:
             "\n"
             "webrtc: true\n"
             f"webrtcAddress: {_WEBRTC_HOST}:{_WEBRTC_PORT}\n"
-            f"webrtcLocalUDPAddress: :{_WEBRTC_UDP_PORT}\n"
+            f"webrtcLocalUDPAddress: {media_udp}\n"
             f"webrtcAdditionalHosts: ['{host}']\n"
             "\n"
             "authInternalUsers:\n"
@@ -1905,6 +1912,23 @@ class VideoPanelPlugin:
             "\n"
             "paths: {}\n"
         )
+
+    def _listen_host(self):
+        """Settings > Network > Accept connections from as one address
+        (api.listen_address, OpenAVC 0.42.1 and later): _EVERY_ADAPTER for Any
+        network, the chosen adapter's address, or 127.0.0.1 when nothing on
+        the network can connect. _EVERY_ADAPTER before the plugin starts and
+        on an earlier OpenAVC."""
+        read = getattr(getattr(self, "api", None), "listen_address", None)
+        try:
+            return (read() if read is not None else "") or _EVERY_ADAPTER
+        except Exception:
+            return _EVERY_ADAPTER
+
+    def _advertised_host(self, listening):
+        """The address browsers are given for the media: the one the media
+        port listens on, else (every adapter) the detected LAN address."""
+        return listening if listening != _EVERY_ADAPTER else self._detect_local_ip()
 
     def _detect_local_ip(self):
         """Best-guess LAN address via the UDP-connect trick (no packets sent).

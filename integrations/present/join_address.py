@@ -19,6 +19,9 @@ import time
 
 # The auto-detected join address is re-resolved at most this often.
 _IP_CACHE_SECONDS = 60.0
+# Accept connections from as one address when it is Any network, and on an
+# OpenAVC from before api.listen_address.
+EVERY_ADAPTER = "0.0.0.0"
 
 
 class JoinAddress:
@@ -28,10 +31,13 @@ class JoinAddress:
     explicit address comes from the plugin's config on every call.
     """
 
-    def __init__(self, guest_path):
+    def __init__(self, guest_path, listen_address=None):
         # A callable answering the path guests reach the plugin at, asked
         # each time an address is built (it can change at a restart).
         self._guest_path = guest_path
+        # A callable answering Settings > Network > Accept connections from
+        # as one address (the plugin's api.listen_address), or None.
+        self._listen_address = listen_address
         self._detected = ("", 0.0)  # (auto-detected address, at monotonic)
 
     # ──── The platform's listeners ────
@@ -88,6 +94,23 @@ class JoinAddress:
 
     # ──── The host ────
 
+    def listen_host(self):
+        """Where the sidecar's ports for the network listen: Settings >
+        Network > Accept connections from as one address. EVERY_ADAPTER for
+        Any network, the chosen adapter's address for one adapter, 127.0.0.1
+        when nothing on the network can connect; EVERY_ADAPTER on an OpenAVC
+        from before api.listen_address."""
+        try:
+            return (self._listen_address() if self._listen_address else "") or EVERY_ADAPTER
+        except Exception:
+            return EVERY_ADAPTER
+
+    def bind(self, port):
+        """A MediaMTX address for one of the sidecar's ports for the network:
+        ":<port>" on every adapter, else "<address>:<port>"."""
+        host = self.listen_host()
+        return f":{port}" if host == EVERY_ADAPTER else f"{host}:{port}"
+
     def detect_local_ip(self):
         """Best-guess LAN address via the UDP-connect trick (no packets sent).
 
@@ -112,9 +135,14 @@ class JoinAddress:
 
     def host(self, configured):
         """The host guests reach this instance at: the join_address config
-        when set, else the auto-detected LAN address. One resolution point
-        for the join URL and the sidecar's advertised WebRTC host."""
-        return (configured or "").strip() or self.detect_local_ip()
+        when set, else the address Accept connections from limits OpenAVC to
+        (``listen_host``), else the auto-detected LAN address. One resolution
+        point for the join URL and the sidecar's advertised WebRTC host."""
+        configured = (configured or "").strip()
+        if configured:
+            return configured
+        listening = self.listen_host()
+        return listening if listening != EVERY_ADAPTER else self.detect_local_ip()
 
     def advertised_ips(self, host, log=None):
         """IP literals to advertise as WebRTC host candidates for ``host``.

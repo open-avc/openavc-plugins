@@ -693,6 +693,26 @@ rule from `harness.reach_devices_address` and
 `harness.reach_devices_link_local_address` (the adapter's 169.254 address); both
 are empty by default, as with no adapter chosen.
 
+A port the plugin opens itself (a media server, a receiver of its own) binds
+where Settings > Network > Accept connections from allows. Routes registered
+with `register_router` are served by OpenAVC's own listener and follow it
+already.
+
+```python
+# Where a listener the plugin opens binds (added in platform 0.42.1; no
+# capability needed): "0.0.0.0" for Any network, the chosen adapter's address
+# for one adapter, "127.0.0.1" when nothing on the network can connect (This
+# computer only, or the chosen adapter is unplugged). Any other answer is also
+# the address to give people: a join link, a WebRTC host candidate. Read it at
+# start: a change to the choice takes a restart, which starts the plugin again.
+read = getattr(api, "listen_address", None)
+host = read() if read else "0.0.0.0"   # an earlier platform: every adapter
+server = await asyncio.start_server(handle, host, port)
+```
+
+In tests, `PluginTestHarness` answers it from
+`harness.accept_connections_address`, `"0.0.0.0"` by default.
+
 ---
 
 ## 6. Plugin Lifecycle
