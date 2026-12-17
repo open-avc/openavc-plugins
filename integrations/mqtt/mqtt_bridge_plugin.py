@@ -20,10 +20,15 @@ logger = logging.getLogger(__name__)
 # more, before the card could say anything.
 _CONNECT_TIMEOUT = 10.0
 
+# How long the bridge waits before trying the broker again, doubling after
+# each failed try up to the cap.
+_RECONNECT_DELAY = 5.0
+_RECONNECT_DELAY_MAX = 60.0
+
 PLUGIN_INFO = {
     "id": "mqtt",
     "name": "MQTT Bridge",
-    "version": "1.4.2",
+    "version": "1.4.3",
     "author": "OpenAVC",
     "description": "Bridge OpenAVC state to and from an MQTT broker for BMS, IoT, and Home Assistant integration.",
     "category": "integration",
@@ -314,6 +319,7 @@ class MQTTBridgePlugin:
         self._connect_task = None
         self._reconnect_task = None
         self._last_error = ""
+        self._stopping = False
 
     async def start(self, api):
         self.api = api
@@ -357,6 +363,9 @@ class MQTTBridgePlugin:
         api.log(f"MQTT Bridge started ({len(self._outbound_keys)} outbound, {len(self._inbound_mappings)} inbound)")
 
     async def stop(self):
+        # First, so a connect attempt that fails while the bridge stops does
+        # not schedule another one.
+        self._stopping = True
         for task in (self._connect_task, self._reconnect_task):
             if task and not task.done():
                 task.cancel()
@@ -365,12 +374,7 @@ class MQTTBridgePlugin:
                 except asyncio.CancelledError:
                     pass
 
-        if self._client:
-            try:
-                await self._client.disconnect()
-            except Exception:
-                pass
-            self._client = None
+        await self._retire_client()
 
         self._outbound_keys.clear()
         self._inbound_mappings.clear()
@@ -391,61 +395,103 @@ class MQTTBridgePlugin:
         self._last_error = message
         await self.api.state_set("last_error", message)
 
-    async def _connect(self, cfg: dict):
-        """Connect to the MQTT broker."""
+    async def _retire_client(self):
+        """Disconnect the current client and forget it.
+
+        disconnect() is what stops gmqtt reconnecting a client by itself, so
+        every client the bridge stops using goes through here.
+        """
+        client, self._client = self._client, None
+        if client is None:
+            return
         try:
-            from gmqtt import Client as MQTTClient
+            await client.disconnect()
+        except Exception:
+            pass
+
+    async def _connect(self, cfg: dict) -> bool:
+        """Try the broker once, with a new client.
+
+        One client at a time tries to stay connected: a broker keeps one
+        connection per client id and closes the older one when another
+        arrives, so two clients reconnecting under the bridge's id throw each
+        other off several times a second. A client that reached the broker,
+        accepted or refused, is gmqtt's to keep connected from then on: it
+        reconnects that client after a drop or a refusal until disconnect()
+        is called on it. A client that never got there (no route, nothing
+        listening, no answer) is disconnected, and the bridge's own loop tries
+        again with a new one.
+
+        Returns False when the bridge's loop should try again.
+        """
+        try:
+            from gmqtt import Client as MQTTClient, MQTTConnectError
         except ImportError:
             self.api.log("gmqtt not installed. Install it with: pip install gmqtt", level="error")
             await self._set_last_error("The gmqtt library is not installed.")
-            return
+            return True
 
-        client_id = cfg.get("client_id", "") or f"openavc-{PLUGIN_INFO['id']}"
-        self._client = MQTTClient(client_id)
-
-        # Auth
-        username = cfg.get("username", "")
-        password = cfg.get("password", "")
-        if username:
-            self._client.set_auth_credentials(username, password or None)
-
-        # Callbacks
-        self._client.on_connect = self._on_connect
-        self._client.on_message = self._on_message
-        self._client.on_disconnect = self._on_disconnect
-
-        # TLS
-        ssl_ctx = None
-        if cfg.get("use_tls", False):
-            ssl_ctx = ssl.create_default_context()
-
+        await self._retire_client()
+        client = self._new_client(MQTTClient, cfg)
+        self._client = client
+        ssl_ctx = ssl.create_default_context() if cfg.get("use_tls", False) else None
         host = cfg.get("broker_host", "localhost")
         port = cfg.get("broker_port", 1883)
 
         try:
             await asyncio.wait_for(
-                self._client.connect(host, port, ssl=ssl_ctx), timeout=_CONNECT_TIMEOUT
+                client.connect(host, port, ssl=ssl_ctx), timeout=_CONNECT_TIMEOUT
             )
+        except MQTTConnectError as e:
+            # The broker answered and refused; gmqtt tries this client again.
+            self.api.log(f"Failed to connect to {host}:{port}: {e}", level="error")
+            await self.api.state_set("connected", False)
+            await self._set_last_error(f"Could not connect to {host}:{port}: {e}")
         except asyncio.TimeoutError:
             self.api.log(
                 f"No answer from {host}:{port} within {_CONNECT_TIMEOUT:g}s", level="error"
             )
-            await self.api.state_set("connected", False)
-            await self._set_last_error(
-                f"No answer from the broker at {host}:{port}. Check the address and that the broker is on."
+            await self._connect_failed(
+                cfg,
+                f"No answer from the broker at {host}:{port}. Check the address and that the broker is on.",
             )
-            self._schedule_reconnect(cfg)
+            return False
         except Exception as e:
             self.api.log(f"Failed to connect to {host}:{port}: {e}", level="error")
-            await self.api.state_set("connected", False)
-            await self._set_last_error(f"Could not connect to {host}:{port}: {e}")
-            self._schedule_reconnect(cfg)
+            await self._connect_failed(cfg, f"Could not connect to {host}:{port}: {e}")
+            return False
+        return True
+
+    def _new_client(self, client_class, cfg: dict):
+        """A client under the bridge's id and login, its callbacks set."""
+        client = client_class(cfg.get("client_id", "") or f"openavc-{PLUGIN_INFO['id']}")
+        username = cfg.get("username", "")
+        if username:
+            client.set_auth_credentials(username, cfg.get("password", "") or None)
+        client.on_connect = self._on_connect
+        client.on_message = self._on_message
+        client.on_disconnect = self._on_disconnect
+        return client
+
+    async def _connect_failed(self, cfg: dict, message: str):
+        """Give up on this attempt's client and try again later."""
+        await self._retire_client()
+        await self.api.state_set("connected", False)
+        await self._set_last_error(message)
+        self._schedule_reconnect(cfg)
 
     def _on_connect(self, client, flags, rc, properties):
         """Called when connected to the broker."""
-        asyncio.ensure_future(self._handle_connect(rc))
+        if client is not self._client:
+            # A client the bridge already gave up on reached the broker after
+            # all: it would hold the bridge's client id, so let it go.
+            asyncio.ensure_future(client.disconnect())
+            return
+        asyncio.ensure_future(self._handle_connect(client, rc))
 
-    async def _handle_connect(self, rc):
+    async def _handle_connect(self, client, rc):
+        if client is not self._client:
+            return
         if rc != 0:
             self.api.log(f"Broker rejected connection (code {rc})", level="error")
             await self.api.state_set("connected", False)
@@ -462,7 +508,7 @@ class MQTTBridgePlugin:
         # Subscribe to inbound topics
         qos = int(self.api.config.get("default_qos", "0"))
         for topic in self._inbound_mappings:
-            self._client.subscribe(topic, qos=qos)
+            client.subscribe(topic, qos=qos)
             self.api.log(f"Subscribed to {topic}", level="debug")
 
         # Publish current state for all outbound mappings
@@ -524,16 +570,21 @@ class MQTTBridgePlugin:
 
     def _on_disconnect(self, client, packet, exc=None):
         """Called when disconnected from the broker."""
-        asyncio.ensure_future(self._handle_disconnect(exc))
+        if client is self._client:
+            asyncio.ensure_future(self._handle_disconnect(client, exc))
 
-    async def _handle_disconnect(self, exc):
+    async def _handle_disconnect(self, client, exc):
+        # A client already given up on (the bridge stopped, or another attempt
+        # replaced it) reports its own disconnect: nothing to do. The current
+        # one had reached the broker, so gmqtt reconnects it by itself.
+        if client is not self._client:
+            return
         await self.api.state_set("connected", False)
         await self.api.event_emit("disconnected")
         if exc:
             self.api.log(f"Disconnected from broker: {exc}", level="warning")
         else:
             self.api.log("Disconnected from broker")
-        self._schedule_reconnect(self.api.config)
 
     async def _on_state_change(self, key: str, value, old_value):
         """Called when any OpenAVC state changes. Publish outbound mappings."""
@@ -560,23 +611,21 @@ class MQTTBridgePlugin:
 
     def _schedule_reconnect(self, cfg: dict):
         """Schedule a reconnection attempt after a delay."""
+        if self._stopping:
+            return
         if self._reconnect_task and not self._reconnect_task.done():
             return
 
         async def _reconnect():
-            delay = 5
-            max_delay = 60
+            delay = _RECONNECT_DELAY
             while True:
                 await asyncio.sleep(delay)
-                if self._client and self._client.is_connected:
-                    return
-                self.api.log(f"Reconnecting to broker...", level="debug")
+                self.api.log("Reconnecting to broker...", level="debug")
                 try:
-                    await self._connect(cfg)
-                    if self._client and self._client.is_connected:
+                    if await self._connect(cfg):
                         return
                 except Exception as e:
                     self.api.log(f"Reconnect failed: {e}", level="warning")
-                delay = min(delay * 2, max_delay)
+                delay = min(delay * 2, _RECONNECT_DELAY_MAX)
 
         self._reconnect_task = self.api.create_task(_reconnect(), name="mqtt_reconnect")

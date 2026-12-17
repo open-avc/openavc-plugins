@@ -67,6 +67,7 @@ def _install_fake_gmqtt(monkeypatch, connect):
 
     module = types.ModuleType("gmqtt")
     module.Client = Client
+    module.MQTTConnectError = type("MQTTConnectError", (Exception,), {})
     monkeypatch.setitem(sys.modules, "gmqtt", module)
 
 
@@ -129,7 +130,7 @@ async def test_a_connection_clears_the_error(monkeypatch):
     await asyncio.sleep(0.05)
     await plugin._set_last_error("The broker refused the connection (code 5).")
 
-    await plugin._handle_connect(0)
+    await plugin._handle_connect(plugin._client, 0)
     assert api.state["connected"] is True
     assert api.state["last_error"] == ""
     await plugin.stop()
