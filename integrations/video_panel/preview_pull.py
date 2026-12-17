@@ -13,7 +13,14 @@ hold a login or a token, and whatever reaches a panel can be read by anyone
 standing at it.
 """
 
+import ssl
+
 import httpx
+
+# The two reasons that say the device was never reached, which a network path
+# can cause; `unreached` recognises them by these words.
+_NO_ANSWER = "no answer from"
+_CANT_REACH = "can't reach"
 
 
 def endpoint(url):
@@ -29,20 +36,30 @@ def connect_failure(exc, url, local_ip=None):
     """The reason for a pull that ended before the device sent a status line.
 
     ``local_ip`` is the address the connection left from when Settings >
-    Network > Reach devices through chose one. It is named for a connection
-    nobody answered, because leaving from the wrong network is a common cause
-    of exactly that, and is left out of a refusal, which proves the device
+    Network > Reach devices through chose one. It is named for a device that
+    was never reached, because leaving from the wrong network is a common cause
+    of exactly that, and left out of everything else, which proves the device
     was reached.
     """
     where = endpoint(url)
-    if _refused(exc):
+    cause = _cause(exc, (ConnectionRefusedError, ssl.SSLError))
+    if isinstance(cause, ConnectionRefusedError):
         return f"connection refused by {where}"
+    if isinstance(cause, ssl.SSLCertVerificationError):
+        return f"certificate of {where} is not trusted"
+    if isinstance(cause, ssl.SSLError):
+        return f"secure connection to {where} failed"
     tried = f", tried from {local_ip}" if local_ip else ""
     if isinstance(exc, httpx.ConnectTimeout):
-        return f"no answer from {where}{tried}"
+        return f"{_NO_ANSWER} {where}{tried}"
     if isinstance(exc, httpx.ConnectError):
-        return f"can't reach {where}{tried}"
+        return f"{_CANT_REACH} {where}{tried}"
     return f"no picture from {where}"
+
+
+def silent_failure(url):
+    """The reason for a device that took the connection and sent nothing."""
+    return f"{endpoint(url)} accepted the connection and sent nothing"
 
 
 def status_failure(status, url):
@@ -50,14 +67,20 @@ def status_failure(status, url):
     return f"HTTP {status} from {endpoint(url)}"
 
 
-def _refused(exc):
-    # httpx raises a refusal as a ConnectError whose own text is only "All
-    # connection attempts failed"; the ConnectionRefusedError is further down
-    # the chain, reached through __cause__ or __context__ depending on the layer.
+def unreached(reason):
+    """Whether ``reason`` says the device was never reached at all."""
+    return reason.startswith((_NO_ANSWER, _CANT_REACH))
+
+
+def _cause(exc, kinds):
+    # httpx raises a refusal or a TLS failure as a ConnectError whose own text
+    # is only "All connection attempts failed" or the TLS library's; the cause
+    # is further down the chain, reached through __cause__ or __context__
+    # depending on the layer.
     seen = set()
     while exc is not None and id(exc) not in seen:
-        if isinstance(exc, ConnectionRefusedError):
-            return True
+        if isinstance(exc, kinds):
+            return exc
         seen.add(id(exc))
         exc = exc.__cause__ or exc.__context__
-    return False
+    return None

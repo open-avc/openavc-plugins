@@ -293,14 +293,15 @@ connection error rather than a picture.
 - **A discovered encoder shows a reason instead of video:** The OpenAVC server
   can't get the encoder's MJPEG preview stream. The reason is shown on the tile
   and written to the System Log once each time it changes: no answer from the
-  encoder's address, the connection refused, the address unreachable, or an HTTP
-  error code from the encoder. With an adapter chosen in Settings > Network >
-  **Reach devices through**, "no answer" also gives the address the server
-  connected from. When that address is on a different network from the
-  encoder's, choose the encoder's network there, or Every connected adapter.
-  Otherwise confirm the server has a route to the AV/video network (often a
-  second network connection), since that's usually separate from the control
-  network the controller is on.
+  encoder's address, the address unreachable, the connection refused, the
+  connection accepted with nothing sent back, an encoder certificate that is not
+  trusted, or an HTTP error code from the encoder. With an adapter chosen in
+  Settings > Network > **Reach devices through**, "no answer" and "can't reach"
+  also give the address the server connected from. When that address is on a
+  different network from the encoder's, choose the encoder's network there, or
+  Every connected adapter. Otherwise confirm the server has a route to the
+  AV/video network (often a second network connection), since that's usually
+  separate from the control network the controller is on.
 - **A tile says the source has no stream:** That sentence usually comes from the
   device itself and says what to do. For a vMix output it usually means SRT was
   turned off, or the SRT Port has not been entered yet. Fix it at the source and

@@ -1966,23 +1966,44 @@ def _refused():
         return exc
 
 
+def _chained(cause, message="All connection attempts failed"):
+    """A ConnectError as httpx raises one, with ``cause`` down its chain."""
+    import httpx
+
+    try:
+        try:
+            raise cause
+        except Exception as inner:
+            raise httpx.ConnectError(message) from inner
+    except httpx.ConnectError as exc:
+        return exc
+
+
 def _pull_failures():
+    """(how the pull ended, the reason, whether the log adds the route hint):
+    the hint is for a device never reached, which a network path can cause."""
+    import ssl
+
     import httpx
 
     return [
-        (httpx.ConnectTimeout(""), "no answer from 192.0.2.10:8080"),
-        (_refused(), "connection refused by 192.0.2.10:8080"),
-        (httpx.ConnectError("[Errno 65] No route to host"), "can't reach 192.0.2.10:8080"),
-        (httpx.RemoteProtocolError("illegal status line"), "no picture from 192.0.2.10:8080"),
-        (404, "HTTP 404 from 192.0.2.10:8080"),
+        (httpx.ConnectTimeout(""), "no answer from 192.0.2.10:8080", True),
+        (_refused(), "connection refused by 192.0.2.10:8080", False),
+        (httpx.ConnectError("[Errno 65] No route to host"), "can't reach 192.0.2.10:8080", True),
+        (_chained(ssl.SSLCertVerificationError(1, "certificate verify failed")),
+         "certificate of 192.0.2.10:8080 is not trusted", False),
+        (_chained(ssl.SSLError(1, "wrong version number")),
+         "secure connection to 192.0.2.10:8080 failed", False),
+        (httpx.RemoteProtocolError("illegal status line"), "no picture from 192.0.2.10:8080", False),
+        (404, "HTTP 404 from 192.0.2.10:8080", False),
     ]
 
 
 @pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
 @pytest.mark.parametrize("viewer", ["local", "remote"])
-@pytest.mark.parametrize("case", range(5))
+@pytest.mark.parametrize("case", range(7))
 def test_a_preview_that_does_not_play_says_why(monkeypatch, case, viewer):
-    outcome, reason = _pull_failures()[case]
+    outcome, reason, hinted = _pull_failures()[case]
     client, _, api = _mjpeg_client(monkeypatch, viewer=viewer)
     _upstream(monkeypatch, outcome)
     r = client.get("/mjpeg/auto-enc1")
@@ -1990,7 +2011,8 @@ def test_a_preview_that_does_not_play_says_why(monkeypatch, case, viewer):
     assert client.get("/delivery/auto-enc1").json() == {
         "stream_id": "auto-enc1", "mode": "mjpeg", "fault": reason,
     }
-    assert api.logs == [(f"preview 'Encoder 1': {reason}.{_SERVER_REACHES}", "warning")]
+    hint = "." + _SERVER_REACHES if hinted else ""
+    assert api.logs == [(f"preview 'Encoder 1': {reason}{hint}", "warning")]
 
 
 @pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
@@ -2039,6 +2061,49 @@ def test_a_chosen_adapter_with_no_address_is_the_reason_the_tile_is_given(monkey
     api.local_address = refused
     assert client.get("/mjpeg/auto-enc1").json()["detail"] == said
     assert client.get("/delivery/auto-enc1").json()["fault"] == said
+    assert api.logs == [(f"preview 'Encoder 1': {said}", "warning")]
+
+
+class _SilentDevice:
+    """Takes the connection and never sends a byte."""
+
+    async def __aenter__(self):
+        async def hold(reader, writer):
+            await asyncio.sleep(30)
+
+        self._server = await asyncio.start_server(hold, "127.0.0.1", 0)
+        self.port = self._server.sockets[0].getsockname()[1]
+        return self
+
+    async def __aexit__(self, *exc):
+        self._server.close()
+
+
+@pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
+@pytest.mark.asyncio
+async def test_a_device_that_takes_the_connection_and_sends_nothing_is_given_up_on(monkeypatch):
+    """The read timeout is unbounded, since a preview is one endless body, so
+    the wait for the status line has its own bound."""
+    from fastapi import HTTPException
+
+    from integrations.video_panel import video_panel_plugin
+
+    monkeypatch.setattr(video_panel_plugin, "_PREVIEW_ANSWER_TIMEOUT", 0.3)
+    plugin = VideoPanelPlugin()
+    plugin.api = _FakeApi()
+    async with _SilentDevice() as device:
+        with pytest.raises(HTTPException) as failed:
+            await asyncio.wait_for(
+                plugin._mjpeg_stream_response(f"http://127.0.0.1:{device.port}/mjpg"), 5)
+    assert failed.value.detail == f"127.0.0.1:{device.port} accepted the connection and sent nothing"
+
+
+@pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
+def test_a_device_that_never_answers_is_worded_as_no_answer_not_as_silence():
+    """The connect timeout ends first, so an unanswered connection keeps its own words."""
+    from integrations.video_panel import video_panel_plugin
+
+    assert video_panel_plugin._PREVIEW_ANSWER_TIMEOUT > video_panel_plugin._PREVIEW_CONNECT_TIMEOUT
 
 
 @pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
@@ -2058,7 +2123,7 @@ def test_the_log_hears_a_preview_fail_once_and_come_back_once(monkeypatch):
     client.get("/mjpeg/auto-enc1")
     assert api.logs == [
         ("preview 'Encoder 1': no answer from 192.0.2.10:8080." + _SERVER_REACHES, "warning"),
-        ("preview 'Encoder 1': connection refused by 192.0.2.10:8080." + _SERVER_REACHES, "warning"),
+        ("preview 'Encoder 1': connection refused by 192.0.2.10:8080", "warning"),
         ("preview 'Encoder 1' is sending a picture again", "info"),
     ]
     assert client.get("/delivery/auto-enc1").json() == {"stream_id": "auto-enc1", "mode": "mjpeg"}

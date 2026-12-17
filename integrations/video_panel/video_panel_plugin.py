@@ -95,6 +95,14 @@ _SIDECAR_USER = "openavc"
 # ffmpeg-backed operations can hang on an unreachable source; bound them hard.
 _PROBE_TIMEOUT = 15.0
 _SNAPSHOT_TIMEOUT = 15.0
+# An MJPEG preview's connect timeout, and the longest it waits for the device's
+# status line, connecting included. Its read timeout is unbounded, because a
+# preview is one endless body, so without the second a device that takes the
+# connection and sends nothing would hold a tile at "Connecting..." for good.
+# The second is the longer so a device that never answers ends at the first and
+# is still worded as no answer.
+_PREVIEW_CONNECT_TIMEOUT = 10.0
+_PREVIEW_ANSWER_TIMEOUT = 15.0
 # Total time start() will spend picking hardware encoders, across every stream
 # it registers. The platform stops waiting for a plugin's start() well before
 # an unbounded walk of the candidates could finish, and being killed there is
@@ -1474,12 +1482,13 @@ class VideoPanelPlugin:
         if self._preview_faults.get(stream_id) == reason:
             return
         self._preview_faults[stream_id] = reason
-        self.api.log(
-            f"preview '{self._preview_name(stream_id)}': {reason}. The OpenAVC "
-            "server has to be able to reach the device itself; the panel never "
-            "connects to it directly.",
-            "warning",
-        )
+        line = f"preview '{self._preview_name(stream_id)}': {reason}"
+        if preview_pull.unreached(reason):
+            line += (
+                ". The OpenAVC server has to be able to reach the device itself; "
+                "the panel never connects to it directly."
+            )
+        self.api.log(line, "warning")
 
     def _note_preview_answered(self, stream_id):
         if self._preview_faults.pop(stream_id, None) is not None:
@@ -1663,8 +1672,9 @@ class VideoPanelPlugin:
     async def _mjpeg_stream_response(self, url):
         """Stream an upstream multipart-MJPEG body back to the panel ``<img>``.
 
-        Opens the upstream with an unbounded read timeout (MJPEG is continuous)
-        and pumps raw chunks through a ``StreamingResponse``. The httpx client
+        Opens the upstream with an unbounded read timeout (MJPEG is continuous),
+        the wait for its status line bounded on its own, and pumps raw chunks
+        through a ``StreamingResponse``. The httpx client
         and the upstream response are both closed when the panel disconnects
         (Starlette closes the generator), so a closed tab can't leak the
         connection to the AV-LAN encoder.
@@ -1683,11 +1693,16 @@ class VideoPanelPlugin:
             raise HTTPException(502, str(exc))
         transport = httpx.AsyncHTTPTransport(local_address=ip) if ip else None
         client = httpx.AsyncClient(
-            timeout=httpx.Timeout(10.0, read=None), transport=transport
+            timeout=httpx.Timeout(_PREVIEW_CONNECT_TIMEOUT, read=None), transport=transport
         )
         try:
             request = client.build_request("GET", url)
-            upstream = await client.send(request, stream=True)
+            upstream = await asyncio.wait_for(
+                client.send(request, stream=True), _PREVIEW_ANSWER_TIMEOUT
+            )
+        except asyncio.TimeoutError:
+            await client.aclose()
+            raise HTTPException(502, preview_pull.silent_failure(url))
         except httpx.HTTPError as exc:
             await client.aclose()
             raise HTTPException(502, preview_pull.connect_failure(exc, url, ip))
