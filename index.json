@@ -89,13 +89,15 @@
       "file": "integrations/video_panel",
       "format": "directory",
       "category": "integration",
-      "version": "0.23.13",
+      "version": "0.24.0",
       "author": "OpenAVC",
       "license": "MIT",
       "platforms": [
         "win_x64",
         "linux_x64",
-        "linux_arm64"
+        "linux_arm64",
+        "mac_arm64",
+        "mac_x64"
       ],
       "min_openavc_version": "0.37.0",
       "capabilities": [
@@ -115,13 +117,15 @@
       "file": "integrations/present",
       "format": "directory",
       "category": "integration",
-      "version": "0.7.14",
+      "version": "0.8.0",
       "author": "OpenAVC",
       "license": "MIT",
       "platforms": [
         "win_x64",
         "linux_x64",
-        "linux_arm64"
+        "linux_arm64",
+        "mac_arm64",
+        "mac_x64"
       ],
       "min_openavc_version": "0.25.0",
       "capabilities": [

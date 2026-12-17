@@ -20,7 +20,8 @@ server, so it is covered by the same login as the rest of the system.
   firewall, allow inbound UDP 8189 from the panel's network.
 
 The MediaMTX and FFmpeg helpers are downloaded automatically when the plugin is
-installed. No manual setup is required on Windows or Linux.
+installed. No manual setup is required on Windows, Linux or a Mac (on a Mac,
+OpenAVC 0.42.0 or later).
 
 ## Adding video streams
 
@@ -204,12 +205,15 @@ The **Hardware acceleration** setting picks how transcoding runs:
 | Off (software) | Always use the CPU. Most compatible, most CPU-intensive. |
 | Intel QuickSync | Intel CPUs with integrated graphics (x86). |
 | NVIDIA NVENC | NVIDIA GPUs. |
+| AMD AMF (Windows) | AMD GPUs on Windows. |
+| Media Foundation (Windows) | Windows' own encoder, on any GPU that offers one. |
 | VA-API | Linux on a supported Intel or AMD GPU (x86). |
 | V4L2 M2M (Raspberry Pi) | The Raspberry Pi hardware encoder. |
+| VideoToolbox (Mac) | The Mac's hardware encoder. |
 
 Auto-detect is right on nearly every system. Available encoders vary by platform:
-QuickSync and VA-API are x86 only; Raspberry Pi uses V4L2 M2M; NVENC works wherever
-a supported NVIDIA GPU is present. An option that is not available on the machine
+QuickSync and VA-API are x86 only; Raspberry Pi uses V4L2 M2M; a Mac uses
+VideoToolbox; NVENC works wherever a supported NVIDIA GPU is present. An option that is not available on the machine
 is skipped automatically rather than failing.
 
 **Raspberry Pi 4 and H.265:** A Pi 4 has no hardware H.265 decoder and is too slow
@@ -332,7 +336,7 @@ install time and are not redistributed in this repository.
 | Component | License | Purpose |
 |-----------|---------|---------|
 | MediaMTX | MIT | RTSP-to-WebRTC media server |
-| FFmpeg (BtbN LGPL build) | LGPL-2.1 | H.265-to-H.264 transcoding |
+| FFmpeg (LGPL build) | LGPL-3.0 | H.265-to-H.264 transcoding. BtbN's build on Windows and Linux; on a Mac, the build published at [open-avc/ffmpeg-macos](https://github.com/open-avc/ffmpeg-macos), with its exact sources. |
 
 The FFmpeg build is the LGPL variant (no GPL components) so it remains
 compatible with this repository's MIT license.

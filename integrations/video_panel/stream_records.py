@@ -57,7 +57,7 @@ class StreamIn(BaseModel):
     password: str = ""
     codec_hint: str = "auto"      # auto | h264 | h265
     transcode: str = "auto"       # auto | always | never
-    hardware_accel: str = "auto"  # auto | none | qsv | nvenc | vaapi | v4l2m2m
+    hardware_accel: str = "auto"  # auto | none | qsv | nvenc | amf | mf | vaapi | v4l2m2m | videotoolbox
 
 
 class ProbeIn(BaseModel):

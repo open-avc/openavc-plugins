@@ -233,7 +233,7 @@ def test_plugin_info_manifest_shape():
     assert info["id"] == "present"
     assert info["category"] == "integration"
     assert info["min_openavc_version"] == "0.25.0"
-    assert info["platforms"] == ["win_x64", "linux_x64", "linux_arm64"]
+    assert info["platforms"] == ["win_x64", "linux_x64", "linux_arm64", "mac_arm64", "mac_x64"]
     # Guest routes are the point of this plugin; both HTTP grants are needed.
     assert "http_endpoints" in info["capabilities"]
     assert "guest_endpoints" in info["capabilities"]
@@ -246,12 +246,27 @@ def test_plugin_info_manifest_shape():
     # MediaMTX carries the WebRTC/RTSP/SRT paths; ffmpeg drives the
     # stream-display output encoders (idle card + live transcode).
     assert set(deps) == {"mediamtx", "ffmpeg"}
-    assert deps["ffmpeg"]["license"] == "LGPL-2.1"  # never the GPL build
+    assert deps["ffmpeg"]["license"] == "LGPL-3.0"  # never the GPL build
     for dep in deps.values():
-        for platform_key in ("win_x64", "linux_x64", "linux_arm64"):
-            entry = dep["platforms"][platform_key]
+        assert list(dep["platforms"]) == info["platforms"]
+        for entry in dep["platforms"].values():
             assert entry["url"].startswith("https://github.com/")
             assert entry["extract"]
+    assert "open-avc/ffmpeg-macos" in deps["ffmpeg"]["platforms"]["mac_arm64"]["url"]
+
+
+def test_present_and_video_panel_download_the_same_ffmpeg():
+    # Both extract to the same shared .deps/ffmpeg: two different builds
+    # would leave one plugin running a build it was never checked with.
+    video_panel = pytest.importorskip("integrations.video_panel.video_panel_plugin")
+
+    def ffmpeg(info):
+        return next(d for d in info["native_dependencies"] if d["id"] == "ffmpeg")
+
+    present = ffmpeg(PresentPlugin.PLUGIN_INFO)
+    other = ffmpeg(video_panel.VideoPanelPlugin.PLUGIN_INFO)
+    assert present["platforms"] == other["platforms"]
+    assert (present["version"], present["license"]) == (other["version"], other["license"])
 
 
 def test_matrix_verbs_are_declared():

@@ -1,7 +1,7 @@
 {
   "id": "video_panel",
   "name": "Video Panel",
-  "version": "0.23.13",
+  "version": "0.24.0",
   "author": "OpenAVC",
   "description": "Show H.264 and H.265 video streams (IP cameras and other RTSP sources) on the panel.",
   "category": "integration",
@@ -9,7 +9,9 @@
   "platforms": [
     "win_x64",
     "linux_x64",
-    "linux_arm64"
+    "linux_arm64",
+    "mac_arm64",
+    "mac_x64"
   ],
   "capabilities": [
     "state_read",

@@ -212,12 +212,12 @@ class PresentPlugin:
     PLUGIN_INFO = {
         "id": "present",
         "name": "Present",
-        "version": "0.7.14",
+        "version": "0.8.0",
         "author": "OpenAVC",
         "description": "Wireless presentation: share a laptop screen from the browser to the space's displays.",
         "category": "integration",
         "license": "MIT",
-        "platforms": ["win_x64", "linux_x64", "linux_arm64"],
+        "platforms": ["win_x64", "linux_x64", "linux_arm64", "mac_arm64", "mac_x64"],
         "min_openavc_version": "0.25.0",
         # The sidecar's listeners that face the network (_render_config), so the
         # platform opens them in the host firewall while this plugin runs and
@@ -278,6 +278,18 @@ class PresentPlugin:
                         "extract": "mediamtx",
                         "sha256": "c78aa7a1bdab94b2b02be364661f17802143215dba37e1fa67c3e0849248b485",
                     },
+                    "mac_arm64": {
+                        "type": "tar.gz",
+                        "url": "https://github.com/bluenviron/mediamtx/releases/download/v1.18.2/mediamtx_v1.18.2_darwin_arm64.tar.gz",
+                        "extract": "mediamtx",
+                        "sha256": "6a9273ae22a9d0ba85d00d03fdd1b13b9eeaf129ea8b90999ec746367f20449a",
+                    },
+                    "mac_x64": {
+                        "type": "tar.gz",
+                        "url": "https://github.com/bluenviron/mediamtx/releases/download/v1.18.2/mediamtx_v1.18.2_darwin_amd64.tar.gz",
+                        "extract": "mediamtx",
+                        "sha256": "d0f9b2f67da6bbed0b8e01d6baea07d9e5e9b2b617d6c421fc9b1a98d232bfca",
+                    },
                 },
             },
             {
@@ -312,10 +324,17 @@ class PresentPlugin:
                 # qsv -- which is what platform_priority() already assumes.
                 # You cannot execute the other platforms' binaries, so read the
                 # embedded configure string and the AVCodec names.
+                #
+                # The Mac entries are the open-avc/ffmpeg-macos release built
+                # from this same FFmpeg commit: LGPL-3.0, VideoToolbox for
+                # H.264 (in hardware, or in its software mode, which
+                # software_encoder() picks on a Mac) and no libopenh264. Its
+                # test.sh runs the encoders, filters and protocols both
+                # plugins use, on each architecture, before a release.
                 "id": "ffmpeg",
                 "name": "FFmpeg (LGPL build)",
                 "version": "8.1",
-                "license": "LGPL-2.1",
+                "license": "LGPL-3.0",
                 "required": True,
                 "platforms": {
                     "win_x64": {
@@ -335,6 +354,18 @@ class PresentPlugin:
                         "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-07-31-14-10/ffmpeg-n8.1.2-34-g9b6c8969e0-linuxarm64-lgpl-8.1.tar.xz",
                         "extract": "ffmpeg-n8.1.2-34-g9b6c8969e0-linuxarm64-lgpl-8.1/bin/ffmpeg",
                         "sha256": "0c8716a94ac1fe22eb56e7a0cedd0f00c1d8fae712ec19973d679a7a87916743",
+                    },
+                    "mac_arm64": {
+                        "type": "tar.xz",
+                        "url": "https://github.com/open-avc/ffmpeg-macos/releases/download/v8.1.2-34-g9b6c8969e0-1/ffmpeg-8.1.2-34-g9b6c8969e0-1-macos-arm64.tar.xz",
+                        "extract": "ffmpeg-8.1.2-34-g9b6c8969e0-1-macos-arm64/bin/ffmpeg",
+                        "sha256": "efd42f1ac4b5a4ab102b512e20e3a28d072a37b4307b1fbe4e7378e0df0a71c4",
+                    },
+                    "mac_x64": {
+                        "type": "tar.xz",
+                        "url": "https://github.com/open-avc/ffmpeg-macos/releases/download/v8.1.2-34-g9b6c8969e0-1/ffmpeg-8.1.2-34-g9b6c8969e0-1-macos-x86_64.tar.xz",
+                        "extract": "ffmpeg-8.1.2-34-g9b6c8969e0-1-macos-x86_64/bin/ffmpeg",
+                        "sha256": "f213e0d0b71c2a40c30a98656c3c158934f0ffc9dd2ed82fdf264e5e603dd559",
                     },
                 },
             },

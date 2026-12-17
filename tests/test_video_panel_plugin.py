@@ -215,14 +215,15 @@ def test_plugin_info_manifest_shape():
     assert info["category"] == "integration"
     # The platform floor is pinned, with its reason, by
     # test_the_platform_floor_covers_what_this_plugin_declares.
-    assert info["platforms"] == ["win_x64", "linux_x64", "linux_arm64"]
+    assert info["platforms"] == ["win_x64", "linux_x64", "linux_arm64", "mac_arm64", "mac_x64"]
     assert "http_endpoints" in info["capabilities"]
 
     deps = {d["id"]: d for d in info["native_dependencies"]}
     assert set(deps) == {"mediamtx", "ffmpeg"}
+    assert deps["ffmpeg"]["license"] == "LGPL-3.0"  # never the GPL build
     for dep in deps.values():
-        for platform_key in ("win_x64", "linux_x64", "linux_arm64"):
-            entry = dep["platforms"][platform_key]
+        assert list(dep["platforms"]) == info["platforms"]
+        for entry in dep["platforms"].values():
             assert entry["url"].startswith("https://github.com/")
             assert entry["extract"]
 
