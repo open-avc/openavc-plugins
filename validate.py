@@ -208,11 +208,50 @@ def _check_dependencies(info, source, result):
     result.warn(f"{source}: has pip dependencies {dependencies} -- ensure all are MIT-compatible")
 
 
+_SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
+
+
+def _check_native_downloads(info, source, result):
+    """Every download a native dependency names carries the file's SHA-256,
+    which the installer checks the download against."""
+    for dep_id, platform_id, entry in _native_downloads(info):
+        problem = _download_pin_problem(entry.get("sha256"))
+        if problem:
+            result.error(f"{source}: native dependency '{dep_id}' {problem.format(platform_id)}")
+
+
+def _native_downloads(info):
+    """(dependency id, platform id, entry) for each download a native
+    dependency names."""
+    native = info.get("native_dependencies")
+    if not _read(native) or not isinstance(native, list):
+        return []
+    deps = [d for d in native if isinstance(d, dict) and isinstance(d.get("platforms"), dict)]
+    return [
+        (dep.get("id"), platform_id, entry)
+        for dep in deps
+        for platform_id, entry in dep["platforms"].items()
+        if isinstance(entry, dict) and entry.get("url")
+    ]
+
+
+def _download_pin_problem(sha256):
+    """What is wrong with a download's sha256, a sentence to fill with its
+    platform; None when it is a SHA-256."""
+    if sha256 is None:
+        return ("names a download for {} with no sha256 (the SHA-256 of the file "
+                "at its url, which the installer checks it against)")
+    if not isinstance(sha256, str) or not _SHA256.match(sha256):
+        return "download for {}: sha256 must be 64 hexadecimal characters"
+    return None
+
+
 # The checks _check_own_info runs, in order.
 _OWN_INFO_CHECKS = (
     _check_id,
     _check_version,
     _check_dependencies,
+    _check_native_downloads,
 )
 
 

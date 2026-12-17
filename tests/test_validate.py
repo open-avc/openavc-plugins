@@ -442,6 +442,30 @@ def test_dependencies():
     ]
 
 
+_SHA = "ab" * 32
+
+
+def _native(**platforms):
+    return [{"id": "acme_lib", "name": "Acme Lib", "license": "MIT", "required": True,
+             "platforms": platforms}]
+
+
+def test_every_native_download_is_pinned_by_its_sha256():
+    pinned = {"type": "zip", "url": "https://example.com/a.zip", "extract": "a", "sha256": _SHA.upper()}
+    command = {"install_cmd": "sudo apt-get install -y acme"}
+    assert _check_info(_info(native_dependencies=_native(win_x64=pinned, linux_x64=command))) == ([], [])
+
+    unpinned = {"type": "zip", "url": "https://example.com/a.zip", "extract": "a"}
+    short = dict(pinned, sha256="abc")
+    errors, _ = _check_info(_info(native_dependencies=_native(win_x64=unpinned, mac_arm64=short)))
+    assert errors == [
+        "PLUGIN_INFO: native dependency 'acme_lib' names a download for win_x64 with no sha256 "
+        "(the SHA-256 of the file at its url, which the installer checks it against)",
+        "PLUGIN_INFO: native dependency 'acme_lib' download for mac_arm64: sha256 must be "
+        "64 hexadecimal characters",
+    ]
+
+
 def test_every_field_check_in_its_order():
     """OpenAVC's rules in the order it refuses a plugin, the platform ids,
     then the checks made only here."""

@@ -317,7 +317,7 @@ class StreamDeckPlugin:
     PLUGIN_INFO = {
         "id": "streamdeck",
         "name": "Elgato Stream Deck",
-        "version": "1.48.0",
+        "version": "1.48.1",
         "author": "OpenAVC",
         "description": "Use Elgato Stream Deck hardware as a physical control surface.",
         "usage": (
@@ -359,16 +359,19 @@ class StreamDeckPlugin:
                         "url": "https://github.com/libusb/hidapi/releases/download/hidapi-0.15.0/hidapi-win.zip",
                         "type": "zip",
                         "extract": "x64/hidapi.dll",
+                        "sha256": "d18c43ec9506a2f6d7faa9c7e0a342c4b64fbae521b71b5d4ac0777fd24dda93",
                     },
                     "linux_x64": {
                         "url": "https://github.com/open-avc/openavc-plugins/releases/download/hidapi-0.15.0/hidapi-linux-x86_64.zip",
                         "type": "zip",
                         "extract": "libhidapi-libusb.so",
+                        "sha256": "17386acef3e5474dde2437da47159fee18f6e57bf302f88aa8f607a7faa88984",
                     },
                     "linux_arm64": {
                         "url": "https://github.com/open-avc/openavc-plugins/releases/download/hidapi-0.15.0/hidapi-linux-aarch64.zip",
                         "type": "zip",
                         "extract": "libhidapi-libusb.so",
+                        "sha256": "76200efd41ea8c1a08e7a2c1dfc7c5b37320b1cfceb41e0db87307bf1b2affa6",
                     },
                 },
             },
