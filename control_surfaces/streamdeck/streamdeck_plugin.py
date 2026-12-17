@@ -150,10 +150,11 @@ def _lazy_import():
     ImageFont = _IF
 
     # On Linux, LD_LIBRARY_PATH set after process start is not picked up by
-    # dlopen (glibc caches it at startup).  Extend the StreamDeck library's
-    # HIDAPI search to also try full paths into .deps/, which makes dlopen
-    # treat them as path lookups instead of name-only lookups.
-    if platform_mod.system() == "Linux":
+    # dlopen (glibc caches it at startup), and on a Mac nothing adds .deps/
+    # to the library search at all.  Extend the StreamDeck library's HIDAPI
+    # search to also try full paths into .deps/, which makes dlopen treat
+    # them as path lookups instead of name-only lookups.
+    if platform_mod.system() in ("Linux", "Darwin"):
         _patch_hidapi_search()
 
 
@@ -164,7 +165,7 @@ def _names_hid_library(error):
 
 
 def _patch_hidapi_search():
-    """Extend HIDAPI library search to find .so files bundled in .deps/."""
+    """Extend HIDAPI library search to find the library bundled in .deps/."""
     try:
         from StreamDeck.Transport.LibUSBHIDAPI import LibUSBHIDAPI
     except ImportError:
