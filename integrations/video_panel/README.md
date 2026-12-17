@@ -21,7 +21,9 @@ server, so it is covered by the same login as the rest of the system.
 
 The MediaMTX and FFmpeg helpers are downloaded automatically when the plugin is
 installed. No manual setup is required on Windows, Linux or a Mac (on a Mac,
-OpenAVC 0.42.0 or later).
+OpenAVC 0.42.0 or later). Video Panel and Present share these helpers: on a Mac
+with OpenAVC 0.42.0, if the second of the two you install says it couldn't
+start, restart OpenAVC.
 
 ## Adding video streams
 

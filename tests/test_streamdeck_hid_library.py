@@ -87,3 +87,24 @@ def test_windows_keeps_the_library_search_as_it_is(monkeypatch):
 
     assert _Library()._load_hidapi_library(["hidapi.dll"]) is None
     assert _Library.tried == [["hidapi.dll"]]
+
+
+# The OS each platform id is, as platform.system() names it (the check's keys).
+_SYSTEM = {"win_x64": "Windows", "linux_x64": "Linux", "linux_arm64": "Linux",
+           "mac_arm64": "Darwin", "mac_x64": "Darwin"}
+
+
+def test_every_platform_downloads_the_library_its_check_looks_for():
+    info = sd_module.StreamDeckPlugin.PLUGIN_INFO
+    hidapi = next(d for d in info["native_dependencies"] if d["id"] == "hidapi")
+
+    assert list(hidapi["platforms"]) == info["platforms"]
+    for platform_id, entry in hidapi["platforms"].items():
+        assert Path(entry["extract"]).name == hidapi["check"]["names"][_SYSTEM[platform_id]]
+        assert entry["url"].startswith("https://github.com/")
+
+
+def test_a_mac_without_the_library_is_told_where_it_belongs(monkeypatch):
+    monkeypatch.setattr(sd_module.platform_mod, "system", lambda: "Darwin")
+    message = sd_module.StreamDeckPlugin._hidapi_error_message()
+    assert "libhidapi.dylib" in message and "reinstall" in message

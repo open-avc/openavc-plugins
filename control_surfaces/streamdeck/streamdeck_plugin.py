@@ -318,7 +318,7 @@ class StreamDeckPlugin:
     PLUGIN_INFO = {
         "id": "streamdeck",
         "name": "Elgato Stream Deck",
-        "version": "1.48.1",
+        "version": "1.49.0",
         "author": "OpenAVC",
         "description": "Use Elgato Stream Deck hardware as a physical control surface.",
         "usage": (
@@ -334,7 +334,7 @@ class StreamDeckPlugin:
         ),
         "category": "control_surface",
         "license": "MIT",
-        "platforms": ["win_x64", "linux_x64", "linux_arm64"],
+        "platforms": ["win_x64", "linux_x64", "linux_arm64", "mac_arm64", "mac_x64"],
         # 0.37.0: a network deck's connections and the Test button bind to
         # api.local_address (Settings > Network > Reach devices through),
         # which earlier platforms do not have. (The routes' response shapes
@@ -353,6 +353,7 @@ class StreamDeckPlugin:
                     "names": {
                         "Windows": "hidapi.dll",
                         "Linux": "libhidapi-libusb.so",
+                        "Darwin": "libhidapi.dylib",
                     },
                 },
                 "platforms": {
@@ -373,6 +374,20 @@ class StreamDeckPlugin:
                         "type": "zip",
                         "extract": "libhidapi-libusb.so",
                         "sha256": "76200efd41ea8c1a08e7a2c1dfc7c5b37320b1cfceb41e0db87307bf1b2affa6",
+                    },
+                    # One universal library for Apple silicon and Intel, built
+                    # by .github/workflows/build-hidapi-macos.yml.
+                    "mac_arm64": {
+                        "url": "https://github.com/open-avc/openavc-plugins/releases/download/hidapi-0.15.0-macos/hidapi-macos-universal.zip",
+                        "type": "zip",
+                        "extract": "libhidapi.dylib",
+                        "sha256": "c3a89679516e74edd9cde88122dfa8667915dde502b8ec734a3e025f0ad1b671",
+                    },
+                    "mac_x64": {
+                        "url": "https://github.com/open-avc/openavc-plugins/releases/download/hidapi-0.15.0-macos/hidapi-macos-universal.zip",
+                        "type": "zip",
+                        "extract": "libhidapi.dylib",
+                        "sha256": "c3a89679516e74edd9cde88122dfa8667915dde502b8ec734a3e025f0ad1b671",
                     },
                 },
             },
@@ -3102,5 +3117,11 @@ class StreamDeckPlugin:
                 "  echo 'SUBSYSTEM==\"usb\", ATTRS{idVendor}==\"0fd9\", MODE=\"0666\"' "
                 "| sudo tee /etc/udev/rules.d/99-streamdeck.rules\n"
                 "  sudo udevadm control --reload-rules && sudo udevadm trigger"
+            )
+        elif system == "Darwin":
+            return (
+                "HIDAPI library not found. It should have been installed automatically. "
+                "Check that plugin_repo/.deps/libhidapi.dylib exists. If not, reinstall "
+                "the Stream Deck plugin from the community repository."
             )
         return "HIDAPI library not found. See the Stream Deck plugin README for install instructions."

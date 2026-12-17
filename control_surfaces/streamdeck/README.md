@@ -18,6 +18,7 @@ Use any Elgato Stream Deck as a physical control surface for OpenAVC. Assign mac
 
 - Elgato Stream Deck hardware connected via USB, or reachable over the network (see [Network Decks](#network-decks))
 - **Windows:** No additional setup needed. The HIDAPI library is installed automatically.
+- **Mac:** No additional setup needed. The HIDAPI library is installed automatically (OpenAVC 0.42.0 or later).
 - **Linux:** Install HIDAPI and add a USB permission rule:
   ```bash
   sudo apt-get install -y libhidapi-libusb0

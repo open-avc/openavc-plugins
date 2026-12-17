@@ -1632,6 +1632,8 @@ From OpenAVC 0.42.0, a dependency that could not be installed (no internet conne
 
 **Pin every download by its SHA-256.** Give each download entry a `sha256`: the SHA-256 of the file at its `url`, as 64 hexadecimal characters (take it from the publisher's checksum file and check it against a download of your own). From OpenAVC 0.42.1 the installer checks the download against it before extracting anything, and a download that does not match is not installed: the plugin's page names the library under **Needs Attention**, without a Retry. An earlier OpenAVC ignores the field. `validate.py` requires it on every download entry in this repository, so a changed file can never reach an install unnoticed.
 
+**A helper two plugins download is one file.** Every helper lands in `plugin_repo/.deps/` under the basename of its `extract` path, so two plugins naming the same file (Present and Video Panel both name `mediamtx` and `ffmpeg`) share one copy: pin the same build, byte for byte, in both, or whichever installs last replaces the other's. From OpenAVC 0.42.1 the installer leaves a file whose bytes are already in place alone and otherwise renames the new one into place, so a plugin already running the helper keeps running; on 0.42.0, installing the second plugin while the first runs the helper fails on Linux and Windows, and on a Mac the helper cannot start again until the first stops.
+
 ---
 
 ## 13. Testing

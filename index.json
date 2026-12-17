@@ -9,13 +9,15 @@
       "format": "directory",
       "category": "control_surface",
       "manufacturer": "Elgato",
-      "version": "1.48.1",
+      "version": "1.49.0",
       "author": "OpenAVC",
       "license": "MIT",
       "platforms": [
         "win_x64",
         "linux_x64",
-        "linux_arm64"
+        "linux_arm64",
+        "mac_arm64",
+        "mac_x64"
       ],
       "min_openavc_version": "0.37.0",
       "capabilities": [

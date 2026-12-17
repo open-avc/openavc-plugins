@@ -67,7 +67,9 @@ plugin page, a macro step, a script, or a state key write.
 
 The MediaMTX and FFmpeg helpers are downloaded automatically when the plugin
 is installed. No manual setup is required on Windows, Linux or a Mac (on a
-Mac, OpenAVC 0.42.0 or later).
+Mac, OpenAVC 0.42.0 or later). Present and Video Panel share these helpers: on
+a Mac with OpenAVC 0.42.0, if the second of the two you install says it
+couldn't start, restart OpenAVC.
 
 ## Sharing your screen (presenters)
 
