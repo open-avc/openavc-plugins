@@ -182,7 +182,7 @@ _RECT = {"x": -908, "y": -1620, "width": 2880, "height": 1620}
 def test_build_kiosk_args_chromium_linux():
     args = kiosk.build_kiosk_args(
         "/usr/bin/chromium", "chromium", "http://127.0.0.1:8080/present/display/main?key=k",
-        _RECT, "/data/kiosk/main", windows=False,
+        _RECT, "/data/kiosk/main", host="linux",
     )
     assert args[0] == "/usr/bin/chromium"
     assert args[-1] == "http://127.0.0.1:8080/present/display/main?key=k"
@@ -208,7 +208,7 @@ def test_build_kiosk_args_edge_windows():
     args = kiosk.build_kiosk_args(
         r"C:\Program Files\Microsoft\Edge\msedge.exe", "edge",
         "http://127.0.0.1:8080/x", {"x": 0, "y": 0, "width": 1920, "height": 1080},
-        r"C:\data\kiosk\main", windows=True,
+        r"C:\data\kiosk\main", host="win32",
     )
     assert "--edge-kiosk-type=fullscreen" in args
     assert "--kiosk" in args
@@ -218,7 +218,7 @@ def test_build_kiosk_args_edge_windows():
 def test_build_kiosk_args_xwayland():
     args = kiosk.build_kiosk_args(
         "/usr/bin/chromium", "chromium", "http://x", _RECT, "/p",
-        ozone_x11=True, windows=False,
+        ozone_x11=True, host="linux",
     )
     assert "--ozone-platform=x11" in args
 
@@ -277,9 +277,13 @@ class _FakeEnv:
         self.console = True
         self.raise_calls = []
         self.raise_result = True
+        self.prepared = []
 
     def launch_env(self):
         return None
+
+    def prepare_profile(self, profile_dir):
+        self.prepared.append(Path(profile_dir))
 
     async def enumerate(self):
         return list(self.outputs), self.err
@@ -340,6 +344,7 @@ def test_manager_launches_on_present_output(tmp_path):
         assert "--window-position=1920,0" in argv
         assert "--window-size=1920,1080" in argv
         assert argv[-1].endswith("?key=k")
+        assert env.prepared == [tmp_path / "kiosk" / "main"]
         assert manager.state_for("main") == "starting"
         # Survives the quick-exit window -> running.
         clock["t"] += 15

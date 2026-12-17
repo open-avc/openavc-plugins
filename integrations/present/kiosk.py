@@ -43,6 +43,9 @@ see the plugin README for the user-facing story):
   (``WTSQueryUserToken`` + ``CreateProcessAsUserW``), and enumeration runs
   in-session through a small PowerShell helper that writes JSON to a file.
   With nobody signed in the display waits (``waiting_for_signin``).
+- **On a Mac** the installed app's server is a root background service
+  with no screen of its own; ``kiosk_mac.py`` starts the browser in the
+  signed-in user's session, as that user.
 
 Browser stdout/stderr go to DEVNULL on purpose: kiosk Chromium logs a
 constant stream of GPU chatter that would flood the in-memory log ring.
@@ -97,6 +100,18 @@ _LINUX_BROWSERS = ("chromium-browser", "chromium", "google-chrome", "google-chro
 # Edge's first-run suppression has regressed across versions (its reliable
 # suppressor is an HKLM policy this plugin must not set).
 _WINDOWS_BROWSERS = ("chrome.exe", "msedge.exe")
+_NO_WINDOWS_BROWSER = (
+    "no Chrome or Edge installation was found (App Paths registry); "
+    "set Browser Path in the plugin configuration"
+)
+_NO_MAC_BROWSER = (
+    "no Chrome or Edge was found in Applications; install Google Chrome "
+    "or set Browser Path in the plugin configuration"
+)
+_NO_LINUX_BROWSER = (
+    "no Chromium or Chrome was found on PATH; install chromium or set "
+    "Browser Path in the plugin configuration"
+)
 
 
 # ──── Browser discovery ────
@@ -118,23 +133,24 @@ def find_browser(override=None):
         if Path(override).exists():
             return override, browser_family(override)
         return None, f"the configured browser path does not exist: {override}"
+    candidates, missing = _browser_candidates()
+    path = next((path for path in candidates if path), None)
+    if path:
+        return path, browser_family(path)
+    return None, missing
+
+
+def _browser_candidates():
+    """This platform's browsers, found or None, lazily and in preference
+    order; and what to say when none is installed."""
     if sys.platform == "win32":
-        for exe in _WINDOWS_BROWSERS:
-            path = _app_paths_lookup(exe)
-            if path:
-                return path, browser_family(path)
-        return None, (
-            "no Chrome or Edge installation was found (App Paths registry); "
-            "set Browser Path in the plugin configuration"
-        )
-    for name in _LINUX_BROWSERS:
-        path = shutil.which(name)
-        if path:
-            return path, browser_family(path)
-    return None, (
-        "no Chromium or Chrome was found on PATH; install chromium or set "
-        "Browser Path in the plugin configuration"
-    )
+        return (_app_paths_lookup(exe) for exe in _WINDOWS_BROWSERS), _NO_WINDOWS_BROWSER
+    if sys.platform == "darwin":
+        from . import kiosk_mac
+
+        found = (path for path in kiosk_mac.browser_paths() if Path(path).exists())
+        return found, _NO_MAC_BROWSER
+    return (shutil.which(name) for name in _LINUX_BROWSERS), _NO_LINUX_BROWSER
 
 
 def _app_paths_lookup(exe):  # pragma: no cover - Windows registry
@@ -165,17 +181,17 @@ def profile_arg(profile_dir):
 
 
 def build_kiosk_args(browser, family, url, rect, profile_dir, *,
-                     ozone_x11=False, windows=None):
+                     ozone_x11=False, host=None):
     """The kiosk launch argv, placed on the output described by ``rect``.
 
     The flag set is current for Chromium/Edge ~M125+; flags that are dead in
     current builds (``--disable-infobars``, ``--disable-session-crashed-bubble``,
     ``--disable-translate``) are deliberately absent. ``--allow-insecure-localhost``
     keeps the self-signed HTTPS interstitial away from the localhost Display
-    URL (same flag the platform's own kiosk launcher uses).
+    URL (same flag the platform's own kiosk launcher uses). ``host`` is a
+    ``sys.platform`` value, this one's when left out.
     """
-    if windows is None:
-        windows = sys.platform == "win32"
+    host = host or sys.platform
     args = [str(browser)]
     if family == "edge":
         args.append("--edge-kiosk-type=fullscreen")
@@ -195,7 +211,10 @@ def build_kiosk_args(browser, family, url, rect, profile_dir, *,
         "--autoplay-policy=no-user-gesture-required",
         "--allow-insecure-localhost",
     ]
-    if not windows:
+    if host == "darwin":
+        # A kiosk profile keeps no passwords: never ask for the keychain.
+        args.append("--use-mock-keychain")
+    elif host != "win32":
         args.append("--password-store=basic")
     args.append(url)
     return args
@@ -424,6 +443,9 @@ class _BaseEnvironment:
     def console_user_available(self):
         return True
 
+    def prepare_profile(self, profile_dir):
+        """Make a display's profile folder usable by the browser about to start."""
+
     def window_rect_for_pid(self, pid):
         """Actual on-screen rect for a launched kiosk, when checkable."""
         return None
@@ -520,20 +542,7 @@ class _WindowsServiceEnvironment(_BaseEnvironment):  # pragma: no cover - Window
             data = json.loads(self._out_file.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError) as e:
             return [], f"could not read the enumerated display list: {e}"
-        outputs = []
-        for item in data if isinstance(data, list) else []:
-            try:
-                outputs.append({
-                    "id": str(item["id"]),
-                    "name": str(item.get("name") or item["id"]),
-                    "x": int(item["x"]),
-                    "y": int(item["y"]),
-                    "width": int(item["width"]),
-                    "height": int(item["height"]),
-                    "primary": bool(item.get("primary")),
-                })
-            except (KeyError, TypeError, ValueError):
-                continue
+        outputs = hostoutputs.outputs_from_items(data)
         if not outputs:
             return [], "the display enumeration helper found no displays"
         return outputs, ""
@@ -585,23 +594,35 @@ class _WaylandEnvironment(_BaseEnvironment):
 def detect_environment(plugin_dir, data_dir, log):
     """Pick the host environment for enumeration + kiosk launches."""
     if sys.platform == "win32":  # pragma: no cover - Windows only
-        if hostoutputs.process_session_id() == 0:
-            return _WindowsServiceEnvironment(plugin_dir, data_dir, log)
-        return _WindowsEnvironment()
+        return _windows_environment(plugin_dir, data_dir, log)
+    if sys.platform == "darwin":
+        from . import kiosk_mac
+
+        return kiosk_mac.environment(plugin_dir)
     if sys.platform.startswith("linux"):
-        session = hostoutputs.detect_linux_session()
-        if session["wayland"]:
-            return _WaylandEnvironment(
-                session["wayland"], session["runtime_dir"], session["x11"]
-            )
-        if session["x11"]:
-            return _X11Environment(session["x11"])
-        return _UnsupportedEnvironment(
-            "no graphical session was found on this server (a signed-in "
-            "desktop session is required to show a display locally)"
-        )
+        return _linux_environment()
     return _UnsupportedEnvironment(
         f"local display windows aren't supported on this platform ({sys.platform})"
+    )
+
+
+def _windows_environment(plugin_dir, data_dir, log):  # pragma: no cover - Windows only
+    if hostoutputs.process_session_id() == 0:
+        return _WindowsServiceEnvironment(plugin_dir, data_dir, log)
+    return _WindowsEnvironment()
+
+
+def _linux_environment():
+    session = hostoutputs.detect_linux_session()
+    if session["wayland"]:
+        return _WaylandEnvironment(
+            session["wayland"], session["runtime_dir"], session["x11"]
+        )
+    if session["x11"]:
+        return _X11Environment(session["x11"])
+    return _UnsupportedEnvironment(
+        "no graphical session was found on this server (a signed-in "
+        "desktop session is required to show a display locally)"
     )
 
 
@@ -845,6 +866,7 @@ class KioskManager:
             return
         profile_dir = self._data_dir / "kiosk" / display_id
         profile_dir.mkdir(parents=True, exist_ok=True)
+        self._env.prepare_profile(profile_dir)
         argv = build_kiosk_args(
             browser, family, kiosk.spec["url"], rect, profile_dir,
             ozone_x11=self._env.ozone_x11,

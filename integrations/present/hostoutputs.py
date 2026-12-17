@@ -17,6 +17,10 @@ which one is the one the user picked" — per platform:
   connector name (``HDMI-A-2``). GNOME/KDE Wayland don't speak
   wlr-output-management, so enumeration reports an honest "can't enumerate
   on this desktop" instead of guessing.
+- **macOS**: ``enum_outputs_mac.js`` (JavaScript for Automation, run by
+  ``osascript``) reads ``NSScreen``. Identity is the display's
+  ``CGDirectDisplayID``; positions and sizes are in points from the top-left
+  of the main display, the coordinates Chromium places windows in.
 
 Graphical-session detection probes for actual sockets
 (``/run/user/<uid>/wayland-*``, ``/tmp/.X11-unix/X*``) — never hardcoded
@@ -28,6 +32,7 @@ Every output is a plain dict — ``{id, name, x, y, width, height, primary}``
 """
 
 import asyncio
+import json
 import os
 import re
 import sys
@@ -412,6 +417,55 @@ async def enumerate_wayland(wayland_display, runtime_dir):
     if not outputs:
         return [], "wlr-randr reported no enabled outputs"
     return outputs, ""
+
+
+# ──── macOS ────
+
+
+def mac_console_user():
+    """``(uid, gid, name)`` of the user signed in at this Mac's screen, or
+    None at the login window (the console then belongs to root)."""
+    try:
+        uid = os.stat("/dev/console").st_uid
+    except OSError:
+        return None
+    if uid == 0:
+        return None
+    try:
+        import pwd
+
+        entry = pwd.getpwuid(uid)
+    except (ImportError, KeyError):
+        return None
+    return uid, entry.pw_gid, entry.pw_name
+
+
+def parse_mac_screens(text):
+    """Outputs from ``enum_outputs_mac.js``'s JSON."""
+    try:
+        data = json.loads(text or "")
+    except ValueError:
+        return []
+    return outputs_from_items(data)
+
+
+def outputs_from_items(items):
+    """Output dicts from a helper's JSON list; an entry it cannot read is skipped."""
+    outputs = []
+    for item in items if isinstance(items, list) else []:
+        try:
+            outputs.append({
+                "id": str(item["id"]),
+                "name": str(item.get("name") or item["id"]),
+                "x": round(float(item["x"])),
+                "y": round(float(item["y"])),
+                "width": round(float(item["width"])),
+                "height": round(float(item["height"])),
+                "primary": bool(item.get("primary")),
+            })
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+    return outputs
 
 
 async def _run_tool(argv, env):

@@ -1596,6 +1596,7 @@ PLUGIN_INFO = {
                     "type": "zip",
                     "url": "https://github.com/.../hidapi-win.zip",
                     "extract": "x64/hidapi.dll",
+                    "sha256": "<the SHA-256 of hidapi-win.zip, 64 hex characters>",
                 },
                 "linux_x64": {
                     "package": "libhidapi-libusb0",
@@ -1628,6 +1629,8 @@ From OpenAVC 0.42.0, a dependency that could not be installed (no internet conne
 **Write `min_openavc_version`, `dependencies` and `native_dependencies` out as values in `PLUGIN_INFO`**, in the file that defines the plugin class. The installer reads them from the source, without running the plugin, before it installs anything: a value built by code (a function call, a list assembled at import) cannot be read there, so nothing is installed for it and the version is not checked until the plugin is enabled.
 
 **Native-dependency URLs** (`native_dependencies[].platforms.<plat>.url`) must use `https` and resolve to a public host, and so must every redirect the download follows; the installer refuses private/loopback/link-local addresses (SSRF guard) and caps download size.
+
+**Pin every download by its SHA-256.** Give each download entry a `sha256`: the SHA-256 of the file at its `url`, as 64 hexadecimal characters (take it from the publisher's checksum file and check it against a download of your own). From OpenAVC 0.42.1 the installer checks the download against it before extracting anything, and a download that does not match is not installed: the plugin's page names the library under **Needs Attention**, without a Retry. An earlier OpenAVC ignores the field. `validate.py` requires it on every download entry in this repository, so a changed file can never reach an install unnoticed.
 
 ---
 

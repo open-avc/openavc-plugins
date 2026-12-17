@@ -117,6 +117,12 @@ _FONT_CANDIDATES_WIN = (
     "C:/Windows/Fonts/segoeui.ttf",
     "C:/Windows/Fonts/arial.ttf",
 )
+# Every Mac from macOS 11 carries these; a .ttc draws its first face.
+_FONT_CANDIDATES_MAC = (
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+    "/System/Library/Fonts/Helvetica.ttc",
+    "/System/Library/Fonts/SFNS.ttf",
+)
 _FONT_CANDIDATES_LINUX = (
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",  # Debian/Ubuntu/Pi/Docker
     "/usr/share/fonts/dejavu/DejaVuSans.ttf",  # Fedora
@@ -130,7 +136,12 @@ _FONT_CANDIDATES_LINUX = (
 
 def find_font():
     """A usable system font for the card, or None (no bundled font: licensing)."""
-    candidates = _FONT_CANDIDATES_WIN if sys.platform == "win32" else _FONT_CANDIDATES_LINUX
+    if sys.platform == "win32":
+        candidates = _FONT_CANDIDATES_WIN
+    elif sys.platform == "darwin":
+        candidates = _FONT_CANDIDATES_MAC
+    else:
+        candidates = _FONT_CANDIDATES_LINUX
     for path in candidates:
         if Path(path).exists():
             return path

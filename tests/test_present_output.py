@@ -204,15 +204,30 @@ def test_tracks_have_audio():
     assert output.tracks_have_audio(None) is False
 
 
+_FONT_LISTS = ("_FONT_CANDIDATES_WIN", "_FONT_CANDIDATES_MAC", "_FONT_CANDIDATES_LINUX")
+
+
 def test_find_font_walks_candidates(tmp_path, monkeypatch):
     real = tmp_path / "present-test-font.ttf"
     real.write_bytes(b"\0")
-    for attr in ("_FONT_CANDIDATES_WIN", "_FONT_CANDIDATES_LINUX"):
-        monkeypatch.setattr(output, attr, (str(tmp_path / "missing.ttf"), str(real)))
+    for attr in _FONT_LISTS:
+        monkeypatch.setattr(output, attr, (str(tmp_path / "missing.ttf"), str(real)), raising=False)
     assert output.find_font() == str(real)
-    for attr in ("_FONT_CANDIDATES_WIN", "_FONT_CANDIDATES_LINUX"):
-        monkeypatch.setattr(output, attr, (str(tmp_path / "missing.ttf"),))
+    for attr in _FONT_LISTS:
+        monkeypatch.setattr(output, attr, (str(tmp_path / "missing.ttf"),), raising=False)
     assert output.find_font() is None
+
+
+def test_a_mac_looks_for_its_own_system_fonts(tmp_path, monkeypatch):
+    mac_font = tmp_path / "mac-font.ttc"
+    mac_font.write_bytes(b"\0")
+    linux_font = tmp_path / "linux-font.ttf"
+    linux_font.write_bytes(b"\0")
+    monkeypatch.setattr(output.sys, "platform", "darwin")
+    monkeypatch.setattr(output, "_FONT_CANDIDATES_LINUX", (str(linux_font),))
+    monkeypatch.setattr(output, "_FONT_CANDIDATES_MAC", (str(tmp_path / "missing.ttf"), str(mac_font)), raising=False)
+
+    assert output.find_font() == str(mac_font)
 
 
 # ──── Controller state machine ────

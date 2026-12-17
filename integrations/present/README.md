@@ -60,13 +60,14 @@ plugin page, a macro step, a script, or a state key write.
 - Presenters need a **desktop** browser. No mobile browser can capture its
   screen — that is an iOS/Android platform restriction, not a browser setting.
 - Stream displays render their connect card server-side, which needs a
-  standard system font: any Windows install has one, as do desktop Linux
-  distributions and the OpenAVC Pi image (DejaVu). On a minimal/container
+  standard system font: any Windows install and any Mac has one, as do
+  desktop Linux distributions and the OpenAVC Pi image (DejaVu). On a minimal/container
   Linux install, add the DejaVu fonts package if the card reports a font
   error in the log.
 
 The MediaMTX and FFmpeg helpers are downloaded automatically when the plugin
-is installed. No manual setup is required on Windows or Linux.
+is installed. No manual setup is required on Windows, Linux or a Mac (on a
+Mac, OpenAVC 0.42.0 or later).
 
 ## Sharing your screen (presenters)
 
@@ -168,6 +169,7 @@ Per-platform notes:
 |------|---------|
 | Windows (desktop / tray) | Works. Chrome preferred when both Chrome and Edge are installed. |
 | Windows (installed as a service) | Works while a user is signed in on the console. The service can't draw on the desktop by itself, so the window opens in the signed-in user's session; the display shows "waiting for sign-in" until then. For kiosk boxes, enable Windows auto-logon so the display comes up on boot. If Edge is the only browser and shows a first-run screen in the kiosk window, either install Chrome or set the Edge `HideFirstRunExperience` policy. |
+| Mac | Works while a user is signed in at the Mac. The installed OpenAVC runs as a background service with no screen of its own, so the window opens in the signed-in user's session; the display shows "waiting for sign-in" until then. For a dedicated Mac, turn on automatic login (System Settings > Users & Groups; macOS offers it only while FileVault is off) so the display comes up on start. Chrome preferred when both Chrome and Edge are installed. |
 | Linux, X11 desktop | Works (`xrandr` provides output layout). Some desktops (GNOME on X11) may override window placement; if the window lands on the wrong screen, check the System Log for a placement warning. |
 | Linux, Wayland with wlroots (labwc, sway — includes Raspberry Pi OS) | Works via XWayland. Needs `wlr-randr` installed to list outputs (preinstalled on the OpenAVC Pi image). |
 | Linux, GNOME/KDE Wayland | Output enumeration isn't available on these desktops. Use the fallback below. |
@@ -407,7 +409,7 @@ install time and are not redistributed in this repository.
 | Component | License | Purpose |
 |-----------|---------|---------|
 | MediaMTX | MIT | WebRTC ingest and playback media server; RTSP/SRT output for stream displays |
-| FFmpeg (LGPL build) | LGPL-2.1 | Stream-display output encoding (connect card + presenter transcode) |
+| FFmpeg (LGPL build) | LGPL-3.0 | Stream-display output encoding (connect card + presenter transcode). On a Mac, the build published at [open-avc/ffmpeg-macos](https://github.com/open-avc/ffmpeg-macos), with its exact sources. |
 
 ## License
 
