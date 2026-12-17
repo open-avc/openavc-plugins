@@ -119,7 +119,7 @@
       "file": "integrations/present",
       "format": "directory",
       "category": "integration",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "author": "OpenAVC",
       "license": "MIT",
       "platforms": [

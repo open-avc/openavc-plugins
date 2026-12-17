@@ -12,6 +12,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 _PLUGINS_ROOT = Path(__file__).resolve().parents[1]
 if str(_PLUGINS_ROOT) not in sys.path:
     sys.path.insert(0, str(_PLUGINS_ROOT))
@@ -145,3 +147,30 @@ def test_a_signed_in_user_running_the_server_launches_directly(tmp_path, monkeyp
 
     assert ran == [["/usr/bin/osascript", "-l", "JavaScript", str(tmp_path / "enum_outputs_mac.js")]]
     assert isinstance(env.backend, kiosk.AsyncioProcessBackend)
+
+
+def test_a_kill_reaches_the_browser_the_session_wrapper_started(monkeypatch):
+    # Under the Mac service the process started is sudo, and the browser is
+    # its child: sudo passes a terminate on, but a kill cannot be passed on,
+    # so a kill must reach the browser itself or it keeps the profile.
+    psutil = pytest.importorskip("psutil")
+    backend = kiosk_mac.MacSessionBackend()
+    monkeypatch.setattr(backend, "session_argv", lambda argv: argv)
+
+    async def start_and_kill():
+        proc = await backend.spawn(["/bin/sh", "-c", "sleep 60 & wait"])
+        for _ in range(50):
+            children = psutil.Process(proc.pid).children()
+            if children:
+                break
+            await asyncio.sleep(0.05)
+        proc.kill()
+        await asyncio.wait_for(proc.wait(), 5)
+        return children[0]
+
+    browser = asyncio.run(start_and_kill())
+    try:
+        browser.wait(5)
+    except psutil.TimeoutExpired:
+        browser.kill()
+        raise AssertionError("the wrapper's child outlived the kill")

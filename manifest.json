@@ -37,8 +37,8 @@
         "integrations/present/enum_outputs_mac.js": "4e1782154c70ea9b4845a51d9999180dc2305d04a1fb3fc1dd8123f75b7ae578",
         "integrations/present/hostoutputs.py": "3b9defa5d0901fd777d34dea301210127bc9fcb3fb9d766bec0cef7b5b0b7a6b",
         "integrations/present/join_address.py": "dac4c2cdba23e42600dd824e1951c605213456a116a1a91def1d87eb71d5ebb5",
-        "integrations/present/kiosk.py": "28042e0f9f2a0ce5639952b2eaf220bf7d0cc00d2ea375aa07fb377026bbb8f6",
-        "integrations/present/kiosk_mac.py": "6d55c31f30ebdecb5f848a33a498f4638669c389d7f819f851f1b2888f5458bb",
+        "integrations/present/kiosk.py": "6d23a7a4f28d019abe61c5fdcb6c51357991486baac3f167dc6413dac791d482",
+        "integrations/present/kiosk_mac.py": "a612e6c10b2ae98a72146e6f4d704380cf9258e8b2056e47d57291b34f5b2f11",
         "integrations/present/output.py": "333ff36558cc9f4cb696600d1657c14abf3897d73beb1cbf6bbc1aa51d0948b5",
         "integrations/present/panel/connect.css": "79ed80bc24f53a7faeda87f7a518e7e4c49c375d0c72c00e056ebfca46ec48cd",
         "integrations/present/panel/connect.html": "8d03d59d4169a618cde20f5d7768b7fe26a49b8e80fba2049d2d991e4db82f56",
@@ -46,8 +46,8 @@
         "integrations/present/panel/display.css": "ae58056cd8e270024b479ccf006572f318405acfa6a3b3515b6263b0fd2c76c8",
         "integrations/present/panel/display.html": "74c971a0529923fa81f60a5629dcee72cc14d895faef2e4818216f2033e4074c",
         "integrations/present/panel/display.js": "c5348255ea2d3271bfd5a206f9991730312a819fa398585cdec799446acc3966",
-        "integrations/present/plugin.json": "6ea58d3d975936470a281938446fe7f01771d51cc3d695d0f486525000cec27f",
-        "integrations/present/present_plugin.py": "904d0acfd616cb8a5da035ccc8b05fc527e41c6d6e942dec2c8e7cea4016bab7",
+        "integrations/present/plugin.json": "1dca22c06722e3ca3f53c515b5a8562f9c8b7e2c5ff61a13acb3d96b8c15bb4e",
+        "integrations/present/present_plugin.py": "83736959634146105a232be4c4abc645faa05545c0d565c4446fbd70a156e940",
         "integrations/present/sidecar.py": "98d060d31c426dde8322686839048cc6501bb0f9dfa8dca8901d17b1c9a907c1"
       }
     },

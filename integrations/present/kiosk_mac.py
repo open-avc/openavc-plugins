@@ -18,8 +18,13 @@ does any full-screen app.
 import os
 from pathlib import Path
 
+try:
+    import psutil
+except ImportError:  # pragma: no cover - OpenAVC installs psutil
+    psutil = None
+
 from . import hostoutputs
-from .kiosk import AsyncioProcessBackend, _BaseEnvironment
+from .kiosk import AsyncioProcessBackend, _AsyncioProc, _BaseEnvironment
 
 # Application names, in preference order (Chrome first, as on Windows).
 BROWSERS = ("Google Chrome", "Microsoft Edge", "Chromium")
@@ -39,10 +44,37 @@ def environment(plugin_dir):
     return MacEnvironment(plugin_dir)
 
 
+class _SessionProc(_AsyncioProc):
+    """The ``sudo`` that started the browser, standing for it. sudo passes a
+    terminate on to the browser, but a kill cannot be passed on: a kill ends
+    the browser and whatever else sudo started first, or the browser would
+    keep running and holding its profile."""
+
+    def kill(self):
+        for child in _children(self.pid):
+            try:
+                child.kill()
+            except psutil.Error:
+                pass
+        super().kill()
+
+
+def _children(pid):
+    if psutil is None:
+        return []
+    try:
+        return psutil.Process(pid).children(recursive=True)
+    except psutil.Error:
+        return []
+
+
 class MacSessionBackend(AsyncioProcessBackend):
     """Spawn in the signed-in user's session, as that user, from a root
     service: ``launchctl asuser`` puts the program in the user's session and
     ``sudo -u`` runs it as the user, so the browser never runs as root."""
+
+    def wrap(self, proc):
+        return _SessionProc(proc)
 
     def session_argv(self, argv):
         user = hostoutputs.mac_console_user()

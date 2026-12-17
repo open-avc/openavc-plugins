@@ -242,6 +242,10 @@ class AsyncioProcessBackend:
         bind_to_process_lifetime(proc.pid)
         if record is not None:
             record(proc.pid)
+        return self.wrap(proc)
+
+    def wrap(self, proc):
+        """What a started process is handed back as."""
         return _AsyncioProc(proc)
 
 
