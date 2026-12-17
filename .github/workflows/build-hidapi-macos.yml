@@ -1,0 +1,124 @@
+# Build the HIDAPI shared library for macOS.
+#
+# Produces one universal libhidapi.dylib (Apple silicon and Intel, macOS 11
+# and later), zipped and attached to its own release, hidapi-<version>-macos.
+# The Stream Deck plugin's native_dependencies point there, pinned by the
+# zip's SHA-256. A separate release from the Linux one (Build HIDAPI), so
+# publishing the Mac build never replaces the Linux files the plugin already
+# downloads; the job refuses a release that already exists.
+#
+# Trigger manually: Actions > Build HIDAPI (macOS) > Run workflow
+
+name: Build HIDAPI (macOS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "HIDAPI version tag (e.g. 0.15.0)"
+        required: true
+        default: "0.15.0"
+
+# Read-only by default; the release job raises its own to publish the zip.
+permissions:
+  contents: read
+
+jobs:
+  security:
+    name: Verify CodeQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      security-events: read
+    steps:
+      - uses: open-avc/openavc/.github/actions/codeql-gate@b15c6bcff446b6dfe70e1689599b551081762e07
+        with:
+          sha: ${{ github.sha }}
+          branch: main
+          languages: actions,python,javascript-typescript
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  build:
+    name: Build universal
+    runs-on: macos-15
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Clone and build HIDAPI
+        run: |
+          git clone --depth 1 --branch "hidapi-${VERSION}" https://github.com/libusb/hidapi.git
+          cd hidapi
+          cmake -B build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
+            -DHIDAPI_BUILD_HIDTEST=OFF
+          cmake --build build
+
+      - name: Package and check
+        run: |
+          mkdir dist
+          # The real library, not the version symlinks beside it.
+          cp -L hidapi/build/src/mac/libhidapi.dylib dist/libhidapi.dylib
+          cp hidapi/LICENSE-bsd.txt dist/LICENSE-bsd.txt
+          lipo -archs dist/libhidapi.dylib | tr ' ' '\n' | sort | tr '\n' ' ' | grep -q "arm64 x86_64"
+          vtool -show-build dist/libhidapi.dylib | grep -q "minos 11.0"
+          # Links only macOS's own libraries. A universal library lists them
+          # once per architecture, under a header line; the libraries are
+          # the indented lines.
+          if otool -L dist/libhidapi.dylib | grep -E '^[[:space:]]' | awk '{print $1}' \
+              | grep -v -E '^(@rpath/libhidapi|/usr/lib/|/System/Library/)'; then
+            echo "libhidapi.dylib links a library outside macOS" >&2
+            exit 1
+          fi
+          cat > dist/check.py <<'EOF'
+          import ctypes, sys
+          lib = ctypes.CDLL(sys.argv[1])
+          lib.hid_version_str.restype = ctypes.c_char_p
+          assert lib.hid_init() == 0
+          print("loads:", lib.hid_version_str().decode())
+          assert lib.hid_version_str().decode() == sys.argv[2]
+          assert lib.hid_exit() == 0
+          EOF
+          python3 dist/check.py dist/libhidapi.dylib "$VERSION"
+          rm dist/check.py
+          cd dist && zip ../hidapi-macos-universal.zip libhidapi.dylib LICENSE-bsd.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hidapi-macos-universal
+          path: hidapi-macos-universal.zip
+
+  release:
+    name: Create release
+    needs: [build, security]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hidapi-macos-universal
+
+      - name: Create GitHub release
+        run: |
+          tag="hidapi-${VERSION}-macos"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; its files never change." >&2
+            exit 1
+          fi
+          sha256sum hidapi-macos-universal.zip | tee SHA256SUMS.txt
+          gh release create "$tag" --target "$GITHUB_SHA" \
+            --title "HIDAPI ${VERSION} (macOS)" \
+            --notes "Pre-built libhidapi.dylib for macOS 11 and later, one universal library for Apple silicon and Intel.
+
+          Built from [libusb/hidapi](https://github.com/libusb/hidapi) v${VERSION} (BSD-3-Clause).
+
+          Used by the Stream Deck plugin to communicate with Elgato devices over USB HID. The plugin installer downloads it automatically at install time and checks it against its SHA-256." \
+            hidapi-macos-universal.zip SHA256SUMS.txt
