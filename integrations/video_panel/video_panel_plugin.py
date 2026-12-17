@@ -95,14 +95,6 @@ _SIDECAR_USER = "openavc"
 # ffmpeg-backed operations can hang on an unreachable source; bound them hard.
 _PROBE_TIMEOUT = 15.0
 _SNAPSHOT_TIMEOUT = 15.0
-# An MJPEG preview's connect timeout, and the longest it waits for the device's
-# status line, connecting included. Its read timeout is unbounded, because a
-# preview is one endless body, so without the second a device that takes the
-# connection and sends nothing would hold a tile at "Connecting..." for good.
-# The second is the longer so a device that never answers ends at the first and
-# is still worded as no answer.
-_PREVIEW_CONNECT_TIMEOUT = 10.0
-_PREVIEW_ANSWER_TIMEOUT = 15.0
 # Total time start() will spend picking hardware encoders, across every stream
 # it registers. The platform stops waiting for a plugin's start() well before
 # an unbounded walk of the candidates could finish, and being killed there is
@@ -519,11 +511,10 @@ class VideoPanelPlugin:
         # Streams we've already complained about being unwatchable, so a source
         # that stays down doesn't write the same line every five seconds.
         self._warned_unreachable = set()
-        # Why each MJPEG preview's last pull failed, sid -> reason, as
-        # preview_pull words it; gone once a pull is answered. The <img> that
-        # shows the preview cannot read a 502, so the tile reads this on its
-        # next delivery answer, and the log hears each change once.
-        self._preview_faults = {}
+        # Why each MJPEG preview's last pull failed. The <img> that shows the
+        # preview cannot read a 502, so the tile reads it on its next delivery
+        # answer, and the log hears each change once.
+        self._preview_faults = preview_pull.PreviewFaults()
         # Formats we've already refused, so an unrenderable preview key does
         # not log on every rebuild.
         self._warned_format = set()
@@ -1467,32 +1458,14 @@ class VideoPanelPlugin:
         # so it is the most expensive of the three paths per minute, and a
         # switch that let the dearest one through would not be a switch.
         self._check_viewer_plan(request)
+        name = (self._discovered.get(stream_id) or {}).get("label") or stream_id
         try:
             response = await self._mjpeg_stream_response(url)
         except HTTPException as exc:
-            self._note_preview_fault(stream_id, exc.detail)
+            self._preview_faults.failed(stream_id, name, exc.detail, self.api.log)
             raise
-        self._note_preview_answered(stream_id)
+        self._preview_faults.answered(stream_id, name, self.api.log)
         return response
-
-    def _preview_name(self, stream_id):
-        return (self._discovered.get(stream_id) or {}).get("label") or stream_id
-
-    def _note_preview_fault(self, stream_id, reason):
-        if self._preview_faults.get(stream_id) == reason:
-            return
-        self._preview_faults[stream_id] = reason
-        line = f"preview '{self._preview_name(stream_id)}': {reason}"
-        if preview_pull.unreached(reason):
-            line += (
-                ". The OpenAVC server has to be able to reach the device itself; "
-                "the panel never connects to it directly."
-            )
-        self.api.log(line, "warning")
-
-    def _note_preview_answered(self, stream_id):
-        if self._preview_faults.pop(stream_id, None) is not None:
-            self.api.log(f"preview '{self._preview_name(stream_id)}' is sending a picture again")
 
     async def _whep_offer(self, stream_id, request):
         """Forward an SDP offer and rewrite the answer's Location.
@@ -1550,7 +1523,8 @@ class VideoPanelPlugin:
         where = self._viewer_access(request)
         is_mjpeg = self._resolve_mjpeg_url(stream_id) is not None
         if where == VIEWER_LOCAL:
-            return self._delivery_answer(stream_id, "mjpeg" if is_mjpeg else "webrtc")
+            return self._preview_faults.annotate(
+                {"stream_id": stream_id, "mode": "mjpeg" if is_mjpeg else "webrtc"})
         if where == VIEWER_REMOTE_BLOCKED:
             return {
                 "stream_id": stream_id,
@@ -1560,20 +1534,8 @@ class VideoPanelPlugin:
         # Remote and allowed. MJPEG already crosses the tunnel as-is (it is
         # ordinary multipart HTTP); everything else goes as HLS, because WebRTC
         # media never arrives.
-        return self._delivery_answer(stream_id, "mjpeg" if is_mjpeg else "hls")
-
-    def _delivery_answer(self, stream_id, mode):
-        """How to play, and for an MJPEG preview why its last pull failed.
-
-        The tile asks for this before every attempt, so the reason reaches it
-        with no request of its own; it comes from whichever viewer's pull
-        failed last, since every tile on the stream pulls the same device.
-        """
-        answer = {"stream_id": stream_id, "mode": mode}
-        fault = self._preview_faults.get(stream_id) if mode == "mjpeg" else None
-        if fault:
-            answer["fault"] = fault
-        return answer
+        return self._preview_faults.annotate(
+            {"stream_id": stream_id, "mode": "mjpeg" if is_mjpeg else "hls"})
 
     def _hls_url(self, stream_id, filename, query=""):
         """Build the localhost sidecar HLS URL, with read creds in the userinfo.
@@ -1680,36 +1642,19 @@ class VideoPanelPlugin:
         connection to the AV-LAN encoder.
 
         The connection leaves through the adapter Settings > Network > Reach
-        devices through chose (api.local_address), when one is chosen. httpx
-        ignores a client's own transport settings once it is given a
-        transport, so any added to the client go on the transport too; a
-        client with a transport also stops reading proxy settings from the
-        environment, which is right for a device on the AV network.
+        devices through chose (api.local_address), when one is chosen
+        (preview_pull.new_client).
         """
         try:
             ip = self.api.local_address(httpx.URL(url).host)
         except ConnectionError as exc:
             # The adapter chosen in Reach devices through has no address.
             raise HTTPException(502, str(exc))
-        transport = httpx.AsyncHTTPTransport(local_address=ip) if ip else None
-        client = httpx.AsyncClient(
-            timeout=httpx.Timeout(_PREVIEW_CONNECT_TIMEOUT, read=None), transport=transport
-        )
+        client = preview_pull.new_client(ip)
         try:
-            request = client.build_request("GET", url)
-            upstream = await asyncio.wait_for(
-                client.send(request, stream=True), _PREVIEW_ANSWER_TIMEOUT
-            )
-        except asyncio.TimeoutError:
-            await client.aclose()
-            raise HTTPException(502, preview_pull.silent_failure(url))
-        except httpx.HTTPError as exc:
-            await client.aclose()
-            raise HTTPException(502, preview_pull.connect_failure(exc, url, ip))
-        if upstream.status_code != 200:
-            await upstream.aclose()
-            await client.aclose()
-            raise HTTPException(502, preview_pull.status_failure(upstream.status_code, url))
+            upstream = await preview_pull.open_upstream(client, url, ip)
+        except preview_pull.PullFailed as exc:
+            raise HTTPException(502, exc.reason)
 
         media_type = upstream.headers.get("content-type", "multipart/x-mixed-replace")
 

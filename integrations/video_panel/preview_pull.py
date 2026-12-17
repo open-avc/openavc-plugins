@@ -13,14 +13,100 @@ hold a login or a token, and whatever reaches a panel can be read by anyone
 standing at it.
 """
 
+import asyncio
 import ssl
 
 import httpx
+
+# A pull's connect timeout, and the longest it waits for the device's status
+# line, connecting included. Its read timeout is unbounded, because a preview
+# is one endless body, so without the second a device that takes the
+# connection and sends nothing would hold a tile at "Connecting..." for good.
+# The second is the longer so a device that never answers ends at the first
+# and is still worded as no answer.
+CONNECT_TIMEOUT = 10.0
+ANSWER_TIMEOUT = 15.0
 
 # The two reasons that say the device was never reached, which a network path
 # can cause; `unreached` recognises them by these words.
 _NO_ANSWER = "no answer from"
 _CANT_REACH = "can't reach"
+
+
+class PullFailed(Exception):
+    """A preview pull that ended without a picture; ``reason`` says why."""
+
+    def __init__(self, reason):
+        super().__init__(reason)
+        self.reason = reason
+
+
+def new_client(local_ip):
+    """The client for one pull, leaving from ``local_ip`` when one is given.
+
+    httpx ignores a client's own transport settings once it is given a
+    transport, so any added to the client go on the transport too; a client
+    with a transport also stops reading proxy settings from the environment,
+    which is right for a device on the AV network.
+    """
+    transport = httpx.AsyncHTTPTransport(local_address=local_ip) if local_ip else None
+    return httpx.AsyncClient(timeout=httpx.Timeout(CONNECT_TIMEOUT, read=None), transport=transport)
+
+
+async def open_upstream(client, url, local_ip):
+    """The device's streaming response once it has answered 200.
+
+    Raises :class:`PullFailed` with the reason otherwise, having closed
+    ``client``. The wait for the status line is bounded by ANSWER_TIMEOUT,
+    since the client's read timeout is not.
+    """
+    try:
+        upstream = await asyncio.wait_for(
+            client.send(client.build_request("GET", url), stream=True), ANSWER_TIMEOUT
+        )
+    except asyncio.TimeoutError:
+        await client.aclose()
+        raise PullFailed(silent_failure(url))
+    except httpx.HTTPError as exc:
+        await client.aclose()
+        raise PullFailed(connect_failure(exc, url, local_ip))
+    if upstream.status_code != 200:
+        await upstream.aclose()
+        await client.aclose()
+        raise PullFailed(status_failure(upstream.status_code, url))
+    return upstream
+
+
+class PreviewFaults:
+    """Why each MJPEG preview's last pull failed, stream id -> reason, gone
+    once a pull is answered; each change is logged once, not every retry."""
+
+    def __init__(self):
+        self._reasons = {}
+
+    def failed(self, stream_id, name, reason, log):
+        if self._reasons.get(stream_id) == reason:
+            return
+        self._reasons[stream_id] = reason
+        line = f"preview '{name}': {reason}"
+        if unreached(reason):
+            line += (
+                ". The OpenAVC server has to be able to reach the device itself; "
+                "the panel never connects to it directly."
+            )
+        log(line, "warning")
+
+    def answered(self, stream_id, name, log):
+        if self._reasons.pop(stream_id, None) is not None:
+            log(f"preview '{name}' is sending a picture again")
+
+    def annotate(self, answer):
+        """``answer`` (a delivery answer) with its stream's reason added as
+        ``fault``, when it is an MJPEG answer and a reason is held."""
+        fault = self._reasons.get(answer["stream_id"]) if answer["mode"] == "mjpeg" else None
+        if fault:
+            answer["fault"] = fault
+        return answer
 
 
 def endpoint(url):

@@ -2086,9 +2086,9 @@ async def test_a_device_that_takes_the_connection_and_sends_nothing_is_given_up_
     the wait for the status line has its own bound."""
     from fastapi import HTTPException
 
-    from integrations.video_panel import video_panel_plugin
+    from integrations.video_panel import preview_pull
 
-    monkeypatch.setattr(video_panel_plugin, "_PREVIEW_ANSWER_TIMEOUT", 0.3)
+    monkeypatch.setattr(preview_pull, "ANSWER_TIMEOUT", 0.3)
     plugin = VideoPanelPlugin()
     plugin.api = _FakeApi()
     async with _SilentDevice() as device:
@@ -2101,9 +2101,9 @@ async def test_a_device_that_takes_the_connection_and_sends_nothing_is_given_up_
 @pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
 def test_a_device_that_never_answers_is_worded_as_no_answer_not_as_silence():
     """The connect timeout ends first, so an unanswered connection keeps its own words."""
-    from integrations.video_panel import video_panel_plugin
+    from integrations.video_panel import preview_pull
 
-    assert video_panel_plugin._PREVIEW_ANSWER_TIMEOUT > video_panel_plugin._PREVIEW_CONNECT_TIMEOUT
+    assert preview_pull.ANSWER_TIMEOUT > preview_pull.CONNECT_TIMEOUT
 
 
 @pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")

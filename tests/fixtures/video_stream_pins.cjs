@@ -293,30 +293,6 @@ const scenarios = {
     await t.imgError();
     await t.imgError();
   },
-  async mjpeg_keeps_the_servers_reason_while_it_retries(t) {
-    const fault = 'no answer from 169.254.10.1:8080, tried from 192.168.1.78';
-    t.answerWith(answers([mode('mjpeg')]));
-    await initCam(t);
-    t.answerWith(answers([mode('mjpeg', { fault })]));
-    await t.imgError();
-    await t.fireTimer();
-    await t.imgError();
-    await t.fireTimer();
-    t.answerWith(answers([mode('mjpeg')]));
-    await t.imgLoad();
-    await t.imgError();
-  },
-  async mjpeg_a_reason_before_this_tile_failed_is_not_shown(t) {
-    t.answerWith(answers([mode('mjpeg', { fault: 'connection refused by 10.0.0.9:80' })]));
-    await initCam(t);
-    await t.imgLoad();
-  },
-  async mjpeg_a_reason_stays_with_its_source(t) {
-    t.answerWith(answers([mode('mjpeg', { fault: 'connection refused by 10.0.0.9:80' })]));
-    await initCam(t, { config: { channel: 'front' }, state: { [LIST]: list(row('cam'), row('door')) } });
-    await t.imgError();
-    await t.state(SEL('front'), 'door');
-  },
   async mjpeg_events_after_teardown_or_in_another_mode(t) {
     t.answerWith(answers([mode('mjpeg')]));
     await initCam(t);
@@ -849,6 +825,32 @@ const scenarios = {
     await initCam(t, { config: { show_label: true }, state: { [LIST]: list(row('cam', { label: 'Front' })) } });
     await t.init({ config: { stream_id: 'cam', show_label: true }, state: {} });
     await t.init({ config: { stream_id: 'cam', show_label: true } });
+  },
+
+  // ── why a tile has no picture (tests/_video_stream_reason_pins.py) ──
+  async mjpeg_keeps_the_servers_reason_while_it_retries(t) {
+    const fault = 'no answer from 169.254.10.1:8080, tried from 192.168.1.78';
+    t.answerWith(answers([mode('mjpeg')]));
+    await initCam(t);
+    t.answerWith(answers([mode('mjpeg', { fault })]));
+    await t.imgError();
+    await t.fireTimer();
+    await t.imgError();
+    await t.fireTimer();
+    t.answerWith(answers([mode('mjpeg')]));
+    await t.imgLoad();
+    await t.imgError();
+  },
+  async mjpeg_a_reason_before_this_tile_failed_is_not_shown(t) {
+    t.answerWith(answers([mode('mjpeg', { fault: 'connection refused by 10.0.0.9:80' })]));
+    await initCam(t);
+    await t.imgLoad();
+  },
+  async mjpeg_a_reason_stays_with_its_source(t) {
+    t.answerWith(answers([mode('mjpeg', { fault: 'connection refused by 10.0.0.9:80' })]));
+    await initCam(t, { config: { channel: 'front' }, state: { [LIST]: list(row('cam'), row('door')) } });
+    await t.imgError();
+    await t.state(SEL('front'), 'door');
   },
 };
 

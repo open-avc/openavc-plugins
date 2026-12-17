@@ -92,14 +92,14 @@
         "integrations/video_panel/panel/hls.light.min.js.LICENSE": "ca8773cf798c7ed997d4dd7c8e23c348699f8d5b7462636694cc14de6cda12db",
         "integrations/video_panel/panel/video_stream.css": "1cd83274d3b4ac754c46426c88f425e945430a6e219d43bd51e985dbd25e95fc",
         "integrations/video_panel/panel/video_stream.html": "84a4e946531f0aaf4d590d787c4b3eed21b20e11563c7a7c2c98932cd79cc4c9",
-        "integrations/video_panel/panel/video_stream.js": "9dcc6460b32fafd7de476285e89414c700feb469b25041f4d02fab062056336c",
+        "integrations/video_panel/panel/video_stream.js": "f68643179e7786de67a1fb78d5ab116b2728ce0a9c13bdb9bb937ab801fee8de",
         "integrations/video_panel/plugin.json": "5c2579717371746f3c7e349bdc2d2624a12502c4aabc9cab75ea657c82ca0985",
-        "integrations/video_panel/preview_pull.py": "d359b878bec538b65e40d526f0da86805b3c46d06412494e50c4b238c6118ed3",
+        "integrations/video_panel/preview_pull.py": "3387638ab0edeb670b1a0ff7f30b17ba1b5e2a1835df7d61a30b5878d5ed45b5",
         "integrations/video_panel/preview_sources.py": "a750823f25d11c7944d0ca1fd7b6e37f573eb073ae8941135498e37fb4304231",
         "integrations/video_panel/sidecar.py": "878def43c898306fb92c245d7bc8f53e3d0584eb67a77a582d4c583c255fa866",
         "integrations/video_panel/stream_records.py": "c5568884a625e77cb334398524334eb88b3263f3a00096a26525832f14638408",
         "integrations/video_panel/transcode.py": "f723f5ab88e07b7d7ef3d84e42b16e0d258013bd533a2cc7993980ad82524318",
-        "integrations/video_panel/video_panel_plugin.py": "9d286cfb4e071ea64a772fc997d4fe0442a47525a221330ceabe9a160575c007"
+        "integrations/video_panel/video_panel_plugin.py": "ea5b1a9ed8f0c5d1f2f1986572cafae2d495ab4151c395fc5b2e4fd85a4a4490"
       }
     }
   }

@@ -481,11 +481,16 @@
   // include it, or WebRTC for anything else, an answer with no mode included.
   function playAs(delivery, mine) {
     streamMode = delivery && delivery.mode ? delivery.mode : 'webrtc';
-    sourceFault = (delivery && typeof delivery.fault === 'string' && delivery.fault) || '';
+    sourceFault = faultIn(delivery);
     if (streamMode === 'blocked') showPlanBlocked(delivery);
     else if (streamMode === 'mjpeg') startMjpeg();
     else if (streamMode === 'hls') startHls(mine);
     else startWhep(mine);
+  }
+
+  // The server's reason for its last failed pull of an MJPEG preview, or ''.
+  function faultIn(delivery) {
+    return (delivery && typeof delivery.fault === 'string' && delivery.fault) || '';
   }
 
   // Not a failure and not a retry storm: the plan does not include remote
