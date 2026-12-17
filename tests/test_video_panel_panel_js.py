@@ -127,11 +127,13 @@ def test_an_instance_with_no_token_never_asks(tile):
     assert tile["an_open_instance_never_asks"]["asks"] == 0
 
 
-def test_a_dead_mjpeg_connection_asks_once_and_then_stops(tile):
-    """An <img> reports no status, so an expired token and an unplugged encoder
-    arrive as the same event. Asking once per token settles which it was
-    without turning an unplugged camera into a refresh loop."""
-    assert tile["a_dead_mjpeg_connection_asks_once"]["asks"] == 1
+def test_a_dead_mjpeg_connection_never_asks_for_a_token(tile):
+    """An <img> error cannot tell an expired token from an unplugged encoder,
+    and the host answers every ask with a new token, so asking there restarted
+    a dead camera's tile at every failure and its backoff never ran. The
+    delivery call before each attempt sees a 401 and asks then
+    (test_an_expired_token_is_replaced_without_anyone_reloading)."""
+    assert tile["a_dead_mjpeg_connection_never_asks"]["asks"] == 0
 
 
 def test_a_theme_change_recolours_the_tile_and_leaves_it_playing(tile):

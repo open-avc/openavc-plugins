@@ -642,12 +642,11 @@ EXPECTED = {
         "timer set #1 750",
         "view overlay \"Reconnecting… (delivery HTTP 401)\" +spinner +retry | label hidden(\"CAM\") | video shown | img hidden",
     ],
-    # MJPEG: the token in the query, the first frame clears the overlay, a load error asks once and reconnects.
+    # MJPEG: the token in the query, the first frame clears the overlay, a load error reconnects without asking for a token.
     'mjpeg_plays_fails_and_recovers': [
         "fetch GET ext/delivery/cam headers={\"X-OpenAVC-Plugin-Token\":\"a b&c\"}",
         "view overlay \"Connecting…\" +spinner | label hidden(\"CAM\") | video hidden | img shown src=ext/mjpeg/cam?_plugin_token=a%20b%26c",
         "view overlay hidden | label hidden(\"CAM\") | video hidden | img shown src=ext/mjpeg/cam?_plugin_token=a%20b%26c",
-        "post {\"type\":\"openavc:request-init\"} to \"*\"",
         "fetch POST ext/report headers={\"Content-Type\":\"application/json\",\"X-OpenAVC-Plugin-Token\":\"a b&c\"} body=\"{\\\"stream_id\\\":\\\"cam\\\",\\\"reason\\\":\\\"no frame from source\\\"}\"",
         "timer set #1 750",
         "view overlay \"Reconnecting… (no frame from source)\" +spinner +retry | label hidden(\"CAM\") | video hidden | img hidden",

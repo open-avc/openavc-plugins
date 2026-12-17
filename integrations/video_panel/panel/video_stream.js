@@ -422,8 +422,8 @@
   }
 
   // A request refused for its credential asks the host for a new token. The
-  // tile's own requests and hls.js's say so with a 401; an <img> cannot say,
-  // so the MJPEG path asks on any error instead.
+  // tile's own requests and hls.js's say so with a 401. An <img> cannot say,
+  // so an MJPEG tile learns it from the delivery call that starts each attempt.
   function askIfRefused(status) {
     if (status === 401) requestFreshToken();
   }
@@ -934,10 +934,11 @@
   imgEl.addEventListener('error', () => {
     if (playingAs('mjpeg') && imgEl.getAttribute('src')) {
       // An <img> reports no status, so an expired token and an unplugged
-      // encoder arrive here as the same event. Ask once per token and let the
-      // answer decide: a real 401 is fixed by the new one, and anything else
-      // gets the same token back and never asks again.
-      requestFreshToken();
+      // encoder arrive here as the same event, and no token is asked for here.
+      // The delivery call that starts the next attempt carries the same token
+      // in a header and does see a 401 (askIfRefused). The host mints a new
+      // token on every ask, so asking here restarted a dead camera's tile from
+      // nothing at each failure and its backoff never ran.
       scheduleReconnect(sourceFault || 'no frame from source');
     }
   });

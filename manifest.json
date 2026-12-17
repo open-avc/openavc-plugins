@@ -92,7 +92,7 @@
         "integrations/video_panel/panel/hls.light.min.js.LICENSE": "ca8773cf798c7ed997d4dd7c8e23c348699f8d5b7462636694cc14de6cda12db",
         "integrations/video_panel/panel/video_stream.css": "1cd83274d3b4ac754c46426c88f425e945430a6e219d43bd51e985dbd25e95fc",
         "integrations/video_panel/panel/video_stream.html": "84a4e946531f0aaf4d590d787c4b3eed21b20e11563c7a7c2c98932cd79cc4c9",
-        "integrations/video_panel/panel/video_stream.js": "6f61b3ba78441f85c5b87777e6b6bce6678fa8afa2e3863cc1a18a900403f454",
+        "integrations/video_panel/panel/video_stream.js": "9dcc6460b32fafd7de476285e89414c700feb469b25041f4d02fab062056336c",
         "integrations/video_panel/plugin.json": "5c2579717371746f3c7e349bdc2d2624a12502c4aabc9cab75ea657c82ca0985",
         "integrations/video_panel/preview_pull.py": "d359b878bec538b65e40d526f0da86805b3c46d06412494e50c4b238c6118ed3",
         "integrations/video_panel/preview_sources.py": "a750823f25d11c7944d0ca1fd7b6e37f573eb073ae8941135498e37fb4304231",

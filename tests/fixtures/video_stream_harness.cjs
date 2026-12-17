@@ -255,9 +255,11 @@ scenarios.an_open_instance_never_asks = async () => {
   return { asks: tile.asks() };
 };
 
-scenarios.a_dead_mjpeg_connection_asks_once = async () => {
-  // An <img> reports no status code, so an expired token looks exactly like an
-  // unplugged encoder. Ask once per token; the answer settles which it was.
+scenarios.a_dead_mjpeg_connection_never_asks = async () => {
+  // An <img> reports no status code, so its error cannot tell an expired token
+  // from an unplugged encoder. The delivery call before every attempt can, and
+  // asks then. The host mints a new token on every ask, so an ask from here was
+  // never "once": it restarted a dead camera's tile from nothing at each failure.
   const tile = await playingWithToken('first-token');
   const img = tile.win.document.getElementById('mjpeg');
   for (let i = 0; i < 3; i += 1) {
