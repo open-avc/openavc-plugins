@@ -165,8 +165,8 @@ often separate from the control network. The OpenAVC **server** fetches the
 preview and passes it through to the panel, so only the server needs a route to
 the video network. A server with a second network connection on the AV fabric is
 the common setup. The panel itself only ever talks to OpenAVC. If the server
-can't reach the encoder's video network, the element shows an error instead of a
-picture.
+can't reach the encoder's video network, the element shows the reason instead of
+a picture.
 
 On a server connected to more than one network, an MJPEG preview is fetched
 through the adapter chosen in Settings > Network > **Reach devices through**.
@@ -290,10 +290,17 @@ connection error rather than a picture.
   encoder is not answering. The frame it is plugged into is still connected, so
   the reason shown comes from the encoder itself. It is still selectable, and
   the tile picks it up again when it comes back.
-- **A discovered encoder shows an error instead of video:** The OpenAVC server
-  can't reach the encoder's preview stream. Confirm the server has a route to the
-  AV/video network (often a second network connection), since that's usually
-  separate from the control network the controller is on.
+- **A discovered encoder shows a reason instead of video:** The OpenAVC server
+  can't get the encoder's MJPEG preview stream. The reason is shown on the tile
+  and written to the System Log once each time it changes: no answer from the
+  encoder's address, the connection refused, the address unreachable, or an HTTP
+  error code from the encoder. With an adapter chosen in Settings > Network >
+  **Reach devices through**, "no answer" also gives the address the server
+  connected from. When that address is on a different network from the
+  encoder's, choose the encoder's network there, or Every connected adapter.
+  Otherwise confirm the server has a route to the AV/video network (often a
+  second network connection), since that's usually separate from the control
+  network the controller is on.
 - **A tile says the source has no stream:** That sentence usually comes from the
   device itself and says what to do. For a vMix output it usually means SRT was
   turned off, or the SRT Port has not been entered yet. Fix it at the source and
