@@ -108,6 +108,14 @@
   let pausedByVisibility = false;
   let reconnectAttempts = 0;
   let reconnectTimer = null;
+  // Why the tile last failed, shown beside "Reconnecting…" for as long as it
+  // keeps trying. Gone with a picture, a new source or a block, each of which
+  // is a newer account than this one.
+  let lastReason = '';
+  // Why the server's last pull of an MJPEG preview failed, from the latest
+  // delivery answer. An <img> reports a failure without a reason, so this is
+  // the only way the tile learns that the device never answered.
+  let sourceFault = '';
 
   // ──── Panel host messaging ────
 
@@ -298,6 +306,7 @@
   function blockPlayback() {
     teardown();
     active = false;
+    lastReason = '';
     showBlock();
   }
 
@@ -356,6 +365,8 @@
     streamId = id;
     seenRow = false;
     stateGone = false;
+    lastReason = '';
+    sourceFault = '';
   }
 
   // With the source and its verdict settled: play it, or say why not. Nothing
@@ -424,7 +435,8 @@
   }
 
   function showConnecting() {
-    showOverlay({ spinner: true, text: reconnectAttempts > 0 ? 'Reconnecting…' : 'Connecting…' });
+    const text = reconnectAttempts > 0 ? 'Reconnecting…' : 'Connecting…';
+    showOverlay({ spinner: true, text: lastReason ? text + ' (' + lastReason + ')' : text });
   }
 
   // Which surface the picture is on: the <video> for WebRTC and HLS, the
@@ -469,6 +481,7 @@
   // include it, or WebRTC for anything else, an answer with no mode included.
   function playAs(delivery, mine) {
     streamMode = delivery && delivery.mode ? delivery.mode : 'webrtc';
+    sourceFault = (delivery && typeof delivery.fault === 'string' && delivery.fault) || '';
     if (streamMode === 'blocked') showPlanBlocked(delivery);
     else if (streamMode === 'mjpeg') startMjpeg();
     else if (streamMode === 'hls') startHls(mine);
@@ -500,6 +513,10 @@
   function startMjpeg() {
     if (!wantsPicture()) return;
     showSurface(imgEl);
+    // The server's reason replaces the tile's own "no frame from source" once
+    // this tile has failed. Before that it may be from a pull long ago, and
+    // the picture may be about to arrive.
+    if (lastReason && sourceFault) lastReason = sourceFault;
     showConnecting();
     // Setting src opens the multipart connection; `load` fires on the first
     // frame, `error` if the encoder or the AV LAN is unreachable.
@@ -774,10 +791,13 @@
     // hammer the server in lockstep.
     const delay = exp / 2 + Math.random() * (exp / 2);
     reconnectAttempts += 1;
-    if (reason) reportFailure(reason);
+    if (reason) {
+      lastReason = reason;
+      reportFailure(reason);
+    }
     showOverlay({
       spinner: true,
-      text: reason ? 'Reconnecting… (' + reason + ')' : 'Reconnecting…',
+      text: lastReason ? 'Reconnecting… (' + lastReason + ')' : 'Reconnecting…',
       retry: true,
     });
     reconnectTimer = setTimeout(() => {
@@ -882,6 +902,8 @@
     reconnectAttempts = 0;
     overlayEl.hidden = true;
     reportedReason = '';
+    lastReason = '';
+    sourceFault = '';
   }
 
   // A surface's events are ours only while the tile plays in its mode.
@@ -916,7 +938,7 @@
       // answer decide: a real 401 is fixed by the new one, and anything else
       // gets the same token back and never asks again.
       requestFreshToken();
-      scheduleReconnect('no frame from source');
+      scheduleReconnect(sourceFault || 'no frame from source');
     }
   });
 
