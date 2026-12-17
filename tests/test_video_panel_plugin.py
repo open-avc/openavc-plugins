@@ -1922,6 +1922,148 @@ async def test_with_no_adapter_chosen_the_mjpeg_preview_is_not_bound():
     assert encoder.peers == [OWN]
 
 
+# Why a preview did not play. An <img> on the panel sees only that the picture
+# failed, so the reason the pull failed is the server's to keep: in the 502, on
+# the next delivery answer the tile reads, and once in the log.
+
+_ENC_URL = "http://192.0.2.10:8080/?action=stream"
+_SERVER_REACHES = (" The OpenAVC server has to be able to reach the device itself; "
+                   "the panel never connects to it directly.")
+
+
+def _mjpeg_client(monkeypatch, url=_ENC_URL, viewer="local"):
+    return _delivery_client(monkeypatch, viewer, discovered={
+        "auto-enc1": {"label": "Encoder 1", "url": url, "format": "mjpeg"},
+    })
+
+
+def _upstream(monkeypatch, outcome):
+    """Every MJPEG pull ends as ``outcome`` says: an exception raised at
+    connect, or an HTTP status answered (200 with one frame)."""
+    import httpx
+
+    async def send(self, request, **kwargs):
+        if isinstance(outcome, Exception):
+            raise outcome
+        return httpx.Response(
+            outcome, request=request, stream=httpx.ByteStream(b"--frame\r\n"),
+            headers={"content-type": "multipart/x-mixed-replace; boundary=frame"},
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", send)
+
+
+def _refused():
+    """A refused connect as httpx raises one: the refusal is down its chain."""
+    import httpx
+
+    try:
+        try:
+            raise ConnectionRefusedError(61, "Connect call failed")
+        except ConnectionRefusedError as cause:
+            raise httpx.ConnectError("All connection attempts failed") from cause
+    except httpx.ConnectError as exc:
+        return exc
+
+
+def _pull_failures():
+    import httpx
+
+    return [
+        (httpx.ConnectTimeout(""), "no answer from 192.0.2.10:8080"),
+        (_refused(), "connection refused by 192.0.2.10:8080"),
+        (httpx.ConnectError("[Errno 65] No route to host"), "can't reach 192.0.2.10:8080"),
+        (httpx.RemoteProtocolError("illegal status line"), "no picture from 192.0.2.10:8080"),
+        (404, "HTTP 404 from 192.0.2.10:8080"),
+    ]
+
+
+@pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
+@pytest.mark.parametrize("viewer", ["local", "remote"])
+@pytest.mark.parametrize("case", range(5))
+def test_a_preview_that_does_not_play_says_why(monkeypatch, case, viewer):
+    outcome, reason = _pull_failures()[case]
+    client, _, api = _mjpeg_client(monkeypatch, viewer=viewer)
+    _upstream(monkeypatch, outcome)
+    r = client.get("/mjpeg/auto-enc1")
+    assert (r.status_code, r.json()["detail"]) == (502, reason)
+    assert client.get("/delivery/auto-enc1").json() == {
+        "stream_id": "auto-enc1", "mode": "mjpeg", "fault": reason,
+    }
+    assert api.logs == [(f"preview 'Encoder 1': {reason}.{_SERVER_REACHES}", "warning")]
+
+
+@pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
+def test_a_refusal_is_read_from_the_real_connection(monkeypatch):
+    """The chain _refused builds is the one httpx really raises."""
+    client, _, _ = _mjpeg_client(monkeypatch, "http://127.0.0.1:1/?action=stream")
+    assert client.get("/mjpeg/auto-enc1").json()["detail"] == "connection refused by 127.0.0.1:1"
+
+
+@pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
+def test_a_connection_that_went_unanswered_names_the_address_it_left_from(monkeypatch):
+    import httpx
+
+    client, _, api = _mjpeg_client(monkeypatch)
+    api.reach_devices_address = "192.168.1.78"
+    _upstream(monkeypatch, httpx.ConnectTimeout(""))
+    assert client.get("/mjpeg/auto-enc1").json()["detail"] == (
+        "no answer from 192.0.2.10:8080, tried from 192.168.1.78")
+    _upstream(monkeypatch, _refused())
+    assert client.get("/mjpeg/auto-enc1").json()["detail"] == (
+        "connection refused by 192.0.2.10:8080")
+
+
+@pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
+@pytest.mark.parametrize("url, shown", [
+    ("http://admin:s3cret@192.0.2.10:8080/mjpg?token=abc", "192.0.2.10:8080"),
+    ("http://[fe80::1]:8080/mjpg", "[fe80::1]:8080"),
+    ("http://enc.local/mjpg", "enc.local"),
+])
+def test_the_reason_shows_where_and_never_the_login_or_the_query(monkeypatch, url, shown):
+    import httpx
+
+    client, _, _ = _mjpeg_client(monkeypatch, url)
+    _upstream(monkeypatch, httpx.ConnectTimeout(""))
+    assert client.get("/mjpeg/auto-enc1").json()["detail"] == f"no answer from {shown}"
+
+
+@pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
+def test_a_chosen_adapter_with_no_address_is_the_reason_the_tile_is_given(monkeypatch):
+    said = "Ethernet 2, chosen in Settings > Network > Reach devices through, has no address."
+    client, _, api = _mjpeg_client(monkeypatch)
+
+    def refused(host):
+        raise ConnectionError(said)
+
+    api.local_address = refused
+    assert client.get("/mjpeg/auto-enc1").json()["detail"] == said
+    assert client.get("/delivery/auto-enc1").json()["fault"] == said
+
+
+@pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
+def test_the_log_hears_a_preview_fail_once_and_come_back_once(monkeypatch):
+    """A tile retries every few seconds for as long as the camera is gone; the
+    log gets one line when the reason changes and one when it plays again."""
+    import httpx
+
+    client, _, api = _mjpeg_client(monkeypatch)
+    _upstream(monkeypatch, httpx.ConnectTimeout(""))
+    client.get("/mjpeg/auto-enc1")
+    client.get("/mjpeg/auto-enc1")
+    _upstream(monkeypatch, _refused())
+    client.get("/mjpeg/auto-enc1")
+    _upstream(monkeypatch, 200)
+    assert client.get("/mjpeg/auto-enc1").content == b"--frame\r\n"
+    client.get("/mjpeg/auto-enc1")
+    assert api.logs == [
+        ("preview 'Encoder 1': no answer from 192.0.2.10:8080." + _SERVER_REACHES, "warning"),
+        ("preview 'Encoder 1': connection refused by 192.0.2.10:8080." + _SERVER_REACHES, "warning"),
+        ("preview 'Encoder 1' is sending a picture again", "info"),
+    ]
+    assert client.get("/delivery/auto-enc1").json() == {"stream_id": "auto-enc1", "mode": "mjpeg"}
+
+
 @pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
 def test_hls_file_names_cannot_climb_out_of_the_stream_path(monkeypatch):
     client, _, _ = _delivery_client(monkeypatch, "remote", streams=_ONE_STREAM)
