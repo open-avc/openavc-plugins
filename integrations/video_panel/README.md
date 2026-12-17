@@ -294,8 +294,9 @@ connection error rather than a picture.
   can't get the encoder's MJPEG preview stream. The reason is shown on the tile
   and written to the System Log once each time it changes: no answer from the
   encoder's address, the address unreachable, the connection refused, the
-  connection accepted with nothing sent back, an encoder certificate that is not
-  trusted, or an HTTP error code from the encoder. With an adapter chosen in
+  connection accepted with nothing sent back, an answer with no picture after it,
+  an encoder certificate that is not trusted, or an HTTP error code from the
+  encoder. With an adapter chosen in
   Settings > Network > **Reach devices through**, "no answer" and "can't reach"
   also give the address the server connected from. When that address is on a
   different network from the encoder's, choose the encoder's network there, or

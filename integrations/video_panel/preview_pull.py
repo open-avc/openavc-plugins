@@ -19,11 +19,11 @@ import ssl
 import httpx
 
 # A pull's connect timeout, and the longest it waits for the device's status
-# line, connecting included. Its read timeout is unbounded, because a preview
-# is one endless body, so without the second a device that takes the
-# connection and sends nothing would hold a tile at "Connecting..." for good.
-# The second is the longer so a device that never answers ends at the first
-# and is still worded as no answer.
+# line (connecting included) and then for its first picture. Its read timeout
+# is unbounded, because a preview is one endless body, so without the second a
+# device that takes the connection, or answers, and sends nothing would hold a
+# tile at "Connecting..." for good. The second is the longer so a device that
+# never answers ends at the first and is still worded as no answer.
 CONNECT_TIMEOUT = 10.0
 ANSWER_TIMEOUT = 15.0
 
@@ -54,11 +54,12 @@ def new_client(local_ip):
 
 
 async def open_upstream(client, url, local_ip):
-    """The device's streaming response once it has answered 200.
+    """``(response, its raw chunks)`` once the device has answered 200 and
+    sent its first picture.
 
     Raises :class:`PullFailed` with the reason otherwise, having closed
-    ``client``. The wait for the status line is bounded by ANSWER_TIMEOUT,
-    since the client's read timeout is not.
+    ``client``. The waits for the status line and the first picture are each
+    bounded by ANSWER_TIMEOUT, since the client's read timeout is not.
     """
     try:
         upstream = await asyncio.wait_for(
@@ -74,7 +75,33 @@ async def open_upstream(client, url, local_ip):
         await upstream.aclose()
         await client.aclose()
         raise PullFailed(status_failure(upstream.status_code, url))
-    return upstream
+    first, rest = await first_picture(client, upstream, url)
+    return upstream, _replay(first, rest)
+
+
+async def _replay(first, rest):
+    yield first
+    async for chunk in rest:
+        yield chunk
+
+
+async def first_picture(client, upstream, url):
+    """``(first chunk, the rest)`` of an upstream that answered 200.
+
+    The first chunk must come within ANSWER_TIMEOUT. A panel's ``<img>`` sees
+    neither a picture nor an error while a body stays open, so a device whose
+    web server answers in front of a video pipeline that sends nothing is given
+    up on here, before the tile is answered: :class:`PullFailed`, with
+    ``upstream`` and ``client`` closed.
+    """
+    chunks = upstream.aiter_raw()
+    try:
+        first = await asyncio.wait_for(chunks.__anext__(), ANSWER_TIMEOUT)
+    except (asyncio.TimeoutError, StopAsyncIteration):
+        await upstream.aclose()
+        await client.aclose()
+        raise PullFailed(f"{endpoint(url)} sent no picture")
+    return first, chunks
 
 
 class PreviewFaults:

@@ -2098,6 +2098,66 @@ async def test_a_device_that_takes_the_connection_and_sends_nothing_is_given_up_
     assert failed.value.detail == f"127.0.0.1:{device.port} accepted the connection and sent nothing"
 
 
+class _AnswersWithNoPicture:
+    """Answers 200 with a multipart header and never sends a frame: a web
+    server that is up in front of a video pipeline that is not."""
+
+    async def __aenter__(self):
+        async def answer(reader, writer):
+            await reader.readuntil(b"\r\n\r\n")
+            writer.write(b"HTTP/1.1 200 OK\r\n"
+                         b"Content-Type: multipart/x-mixed-replace; boundary=frame\r\n\r\n")
+            await writer.drain()
+            await asyncio.sleep(30)
+
+        self._server = await asyncio.start_server(answer, "127.0.0.1", 0)
+        self.port = self._server.sockets[0].getsockname()[1]
+        return self
+
+    async def __aexit__(self, *exc):
+        self._server.close()
+
+
+@pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
+@pytest.mark.asyncio
+async def test_a_device_that_answers_and_never_sends_a_picture_is_given_up_on(monkeypatch):
+    """The panel's <img> sees neither a picture nor an error while a body
+    stays open, so the first picture is waited for before the tile is
+    answered; the reason then takes the same way as every other."""
+    from fastapi import HTTPException
+
+    from integrations.video_panel import preview_pull
+
+    monkeypatch.setattr(preview_pull, "ANSWER_TIMEOUT", 0.3)
+    plugin = VideoPanelPlugin()
+    plugin.api = _FakeApi()
+    async with _AnswersWithNoPicture() as device:
+        where = f"127.0.0.1:{device.port}"
+        plugin._discovered = {"auto-enc1": {
+            "label": "Encoder 1", "url": f"http://{where}/mjpg", "format": "mjpeg"}}
+        plugin._preview_faults.failed("auto-enc1", "Encoder 1", "no answer from x", plugin.api.log)
+        with pytest.raises(HTTPException) as failed:
+            await asyncio.wait_for(plugin._mjpeg("auto-enc1", None), 5)
+    assert failed.value.detail == f"{where} sent no picture"
+    assert plugin.api.logs[-1] == (f"preview 'Encoder 1': {where} sent no picture", "warning")
+    assert all("sending a picture again" not in line for line, _ in plugin.api.logs)
+
+
+@needs_network
+@pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
+@pytest.mark.asyncio
+async def test_a_preview_is_back_only_once_a_picture_has_come():
+    plugin = VideoPanelPlugin()
+    plugin.api = _FakeApi()
+    async with _MjpegEncoder(OWN) as encoder:
+        plugin._discovered = {"auto-enc1": {
+            "label": "Encoder 1", "url": encoder.url, "format": "mjpeg"}}
+        plugin._preview_faults.failed("auto-enc1", "Encoder 1", "no answer from x", plugin.api.log)
+        response = await plugin._mjpeg("auto-enc1", None)
+        assert b"".join([c async for c in response.body_iterator]) == b"--frame\r\n"
+    assert plugin.api.logs[-1] == ("preview 'Encoder 1' is sending a picture again", "info")
+
+
 @pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
 def test_a_device_that_never_answers_is_worded_as_no_answer_not_as_silence():
     """The connect timeout ends first, so an unanswered connection keeps its own words."""

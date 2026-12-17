@@ -277,7 +277,7 @@ class VideoPanelPlugin:
     PLUGIN_INFO = {
         "id": "video_panel",
         "name": "Video Panel",
-        "version": "0.23.12",
+        "version": "0.23.13",
         "author": "OpenAVC",
         "description": "Show H.264 and H.265 video streams (IP cameras and other RTSP sources) on the panel.",
         "category": "integration",
@@ -1635,8 +1635,8 @@ class VideoPanelPlugin:
         """Stream an upstream multipart-MJPEG body back to the panel ``<img>``.
 
         Opens the upstream with an unbounded read timeout (MJPEG is continuous),
-        the wait for its status line bounded on its own, and pumps raw chunks
-        through a ``StreamingResponse``. The httpx client
+        the waits for its status line and its first picture bounded on their
+        own, and pumps raw chunks through a ``StreamingResponse``. The httpx client
         and the upstream response are both closed when the panel disconnects
         (Starlette closes the generator), so a closed tab can't leak the
         connection to the AV-LAN encoder.
@@ -1652,7 +1652,7 @@ class VideoPanelPlugin:
             raise HTTPException(502, str(exc))
         client = preview_pull.new_client(ip)
         try:
-            upstream = await preview_pull.open_upstream(client, url, ip)
+            upstream, chunks = await preview_pull.open_upstream(client, url, ip)
         except preview_pull.PullFailed as exc:
             raise HTTPException(502, exc.reason)
 
@@ -1660,7 +1660,7 @@ class VideoPanelPlugin:
 
         async def _pump():
             try:
-                async for chunk in upstream.aiter_raw():
+                async for chunk in chunks:
                     yield chunk
             finally:
                 await upstream.aclose()

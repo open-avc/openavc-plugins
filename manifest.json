@@ -86,20 +86,20 @@
     "video_panel": {
       "files": {
         "integrations/video_panel/LICENSE": "b79a604c79149a5a0410abe01821c01b4f7dca598249ce91e8b957141012a926",
-        "integrations/video_panel/README.md": "f94a13d975b9307ee603f41e3f84e3600ba091894dd79b973cfff2fef160a67d",
+        "integrations/video_panel/README.md": "75072ded40cf0fa9502c3252bc1bb0b0598487752b8712907f366bb3b98d0a52",
         "integrations/video_panel/child_record.py": "546f971e65851d199f69f094cedb97bb88c8c8bc39f842a15fe7dff8defa1b35",
         "integrations/video_panel/panel/hls.light.min.js": "839aa4ef944a01ed62b07f0f5deeb323732e8fc0e93f1d725c01e73dc2d615b1",
         "integrations/video_panel/panel/hls.light.min.js.LICENSE": "ca8773cf798c7ed997d4dd7c8e23c348699f8d5b7462636694cc14de6cda12db",
         "integrations/video_panel/panel/video_stream.css": "1cd83274d3b4ac754c46426c88f425e945430a6e219d43bd51e985dbd25e95fc",
         "integrations/video_panel/panel/video_stream.html": "84a4e946531f0aaf4d590d787c4b3eed21b20e11563c7a7c2c98932cd79cc4c9",
         "integrations/video_panel/panel/video_stream.js": "f68643179e7786de67a1fb78d5ab116b2728ce0a9c13bdb9bb937ab801fee8de",
-        "integrations/video_panel/plugin.json": "5c2579717371746f3c7e349bdc2d2624a12502c4aabc9cab75ea657c82ca0985",
-        "integrations/video_panel/preview_pull.py": "3387638ab0edeb670b1a0ff7f30b17ba1b5e2a1835df7d61a30b5878d5ed45b5",
+        "integrations/video_panel/plugin.json": "78a129d379c236dd6773e76f5e14465fd11d9fbd893414932a23e39a825f79de",
+        "integrations/video_panel/preview_pull.py": "c4ed03133843552346e76981097e163c675484b20b88a99fcdfc2b94274c109b",
         "integrations/video_panel/preview_sources.py": "a750823f25d11c7944d0ca1fd7b6e37f573eb073ae8941135498e37fb4304231",
         "integrations/video_panel/sidecar.py": "878def43c898306fb92c245d7bc8f53e3d0584eb67a77a582d4c583c255fa866",
         "integrations/video_panel/stream_records.py": "c5568884a625e77cb334398524334eb88b3263f3a00096a26525832f14638408",
         "integrations/video_panel/transcode.py": "f723f5ab88e07b7d7ef3d84e42b16e0d258013bd533a2cc7993980ad82524318",
-        "integrations/video_panel/video_panel_plugin.py": "ea5b1a9ed8f0c5d1f2f1986572cafae2d495ab4151c395fc5b2e4fd85a4a4490"
+        "integrations/video_panel/video_panel_plugin.py": "752e75366bf5bd0db598cfed4068942057ab105d5460a17ef4517575c05e62a3"
       }
     }
   }
