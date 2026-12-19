@@ -28,7 +28,7 @@ _RECONNECT_DELAY_MAX = 60.0
 PLUGIN_INFO = {
     "id": "mqtt",
     "name": "MQTT Bridge",
-    "version": "1.4.3",
+    "version": "1.4.4",
     "author": "OpenAVC",
     "description": "Bridge OpenAVC state to and from an MQTT broker for BMS, IoT, and Home Assistant integration.",
     "category": "integration",
@@ -266,6 +266,14 @@ Inbound message payloads are parsed automatically:
 - plugin.mqtt.disconnected — Broker connection lost
 - plugin.mqtt.message.received — Inbound message processed
 """
+
+
+def _variable_id(saved: str) -> str:
+    """The variable a Set Variable row names. The Variable column's picker
+    saves the variable's full key (``var.room_mode``); a row saved as the
+    name alone (``room_mode``) names the same variable."""
+    saved = (saved or "").strip()
+    return saved[len("var."):] if saved.startswith("var.") else saved
 
 
 def _state_key_to_topic(prefix: str, state_key: str) -> str:
@@ -533,7 +541,7 @@ class MQTTBridgePlugin:
 
         try:
             if action == "set_variable":
-                var_id = mapping.get("variable_id", "").strip()
+                var_id = _variable_id(mapping.get("variable_id", ""))
                 if var_id:
                     await self.api.variable_set(var_id, value)
                     self.api.log(f"Set var.{var_id} = {value}", level="debug")

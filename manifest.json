@@ -22,8 +22,8 @@
     },
     "mqtt": {
       "files": {
-        "integrations/mqtt/mqtt_bridge_plugin.py": "4b9da719270888b6cacb0997c76b4a109b262b591eac09d272a67c56463c4e82",
-        "integrations/mqtt/plugin.json": "e9862a3846f16bd680229246975117e16589a8a12556fc7c5032d054271ba662"
+        "integrations/mqtt/mqtt_bridge_plugin.py": "709a898206b61ab2e2c7958cc8749f81a45e39f94dfff90064bd2119f340014f",
+        "integrations/mqtt/plugin.json": "16cf9d04c37d1d60ff58bae1a321e2670125fd21b337bfc01d01817dedd58502"
       }
     },
     "present": {
