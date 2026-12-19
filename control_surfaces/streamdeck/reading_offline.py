@@ -31,7 +31,7 @@ asleep is away here, as it is on a panel control that wakes nothing.
 #: The ``device.<id>.<prop>`` props the platform writes about a device
 #: rather than reads from it.
 PLATFORM_DEVICE_KEYS = frozenset({
-    "asleep", "connected", "enabled", "name", "offline_detail", "offline_reason",
+    "asleep", "connected", "driver_not_loaded", "enabled", "name", "offline_detail", "offline_reason",
     "orphan_reason", "orphaned", "paused", "paused_for", "presence",
     "reconnect_attempt", "reconnect_failed", "restarting", "wake_command", "web_ui_url",
 })
