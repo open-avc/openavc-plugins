@@ -2080,13 +2080,15 @@ def test_a_169_254_device_the_chosen_adapter_cannot_reach_is_given_the_platforms
     import httpx
 
     client, _, api = _mjpeg_client(monkeypatch, _LINK_LOCAL_URL)
+    api.reach_devices_address = "192.168.1.78"
     _platform_says(api, "unreachable", _NO_LINK_LOCAL)
     _upstream(monkeypatch, httpx.ConnectTimeout(""))
 
-    assert client.get("/mjpeg/auto-enc1").json()["detail"] == _NO_LINK_LOCAL
-    assert client.get("/delivery/auto-enc1").json()["fault"] == _NO_LINK_LOCAL
+    shown = f"{_NO_LINK_LOCAL} Tried from 192.168.1.78."
+    assert client.get("/mjpeg/auto-enc1").json()["detail"] == shown
+    assert client.get("/delivery/auto-enc1").json()["fault"] == shown
     assert api.described == [("169.254.10.1", 8080, "ConnectTimeout")]
-    assert api.logs == [(f"preview 'Encoder 1': {_NO_LINK_LOCAL}." + _SERVER_REACHES, "warning")]
+    assert api.logs == [(f"preview 'Encoder 1': {shown}" + _SERVER_REACHES, "warning")]
 
 
 @pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")

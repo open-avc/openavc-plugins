@@ -713,7 +713,9 @@ settings (Verify SSL Certificate) that what your plugin shows may not have, so
 take the codes whose words fit and keep your own words for the rest, and for
 every failure on an earlier release (feature-detect it as above, or raise
 `min_openavc_version` to the release that has it). Video Panel's MJPEG preview
-asks it first (`integrations/video_panel/preview_pull.py`).
+asks it first (`integrations/video_panel/preview_pull.py`). In tests,
+`PluginTestHarness` answers it by the same rule, the 169.254 sentence decided by
+`harness.reach_devices_address` and `harness.reach_devices_link_local_address`.
 
 A port the plugin opens itself (a media server, a receiver of its own) binds
 where Settings > Network > Accept connections from allows. Routes registered

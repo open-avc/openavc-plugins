@@ -128,8 +128,10 @@ class PreviewFaults:
         self._reasons[stream_id] = reason
         line = f"preview '{name}': {reason}"
         if unreached:
+            # The plugin's own reasons end bare; the platform's are sentences.
+            line += "" if line.endswith(".") else "."
             line += (
-                ". The OpenAVC server has to be able to reach the device itself; "
+                " The OpenAVC server has to be able to reach the device itself; "
                 "the panel never connects to it directly."
             )
         log(line, "warning")

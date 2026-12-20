@@ -96,7 +96,7 @@
         "integrations/video_panel/panel/video_stream.html": "84a4e946531f0aaf4d590d787c4b3eed21b20e11563c7a7c2c98932cd79cc4c9",
         "integrations/video_panel/panel/video_stream.js": "f68643179e7786de67a1fb78d5ab116b2728ce0a9c13bdb9bb937ab801fee8de",
         "integrations/video_panel/plugin.json": "37496ca961b8b466da548e356e6d6c87106d29a4488b170d003c007c95c96a93",
-        "integrations/video_panel/preview_pull.py": "1aca5732bcac81dd57b3a90affd77336de1ce2480e9cd9edff057a2e6e810f68",
+        "integrations/video_panel/preview_pull.py": "5d3ed2cec6b1e56e9d40ab6115e0dd73d6354e02d86a3d8ce46adda878e12d2f",
         "integrations/video_panel/preview_sources.py": "a750823f25d11c7944d0ca1fd7b6e37f573eb073ae8941135498e37fb4304231",
         "integrations/video_panel/sidecar.py": "878def43c898306fb92c245d7bc8f53e3d0584eb67a77a582d4c583c255fa866",
         "integrations/video_panel/stream_records.py": "c6cfafe2e6862cb5b199e1d885861438e58555d78bb16ac7103f46047ac2ecb3",
