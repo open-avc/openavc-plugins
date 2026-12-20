@@ -308,7 +308,11 @@ connection error rather than a picture.
   different network from the encoder's, choose the encoder's network there, or
   Every connected adapter. Otherwise confirm the server has a route to the
   AV/video network (often a second network connection), since that's usually
-  separate from the control network the controller is on.
+  separate from the control network the controller is on. On OpenAVC releases
+  after 0.42.1, an unreachable address and a refused connection are worded as
+  the device card words them, and an encoder at a 169.254 address that the
+  chosen adapter has no 169.254 address to reach is named that way, with the
+  fix.
 - **A tile says the source has no stream:** That sentence usually comes from the
   device itself and says what to do. For a vMix output it usually means SRT was
   turned off, or the SRT Port has not been entered yet. Fix it at the source and

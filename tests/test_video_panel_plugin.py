@@ -2051,6 +2051,88 @@ def test_the_reason_shows_where_and_never_the_login_or_the_query(monkeypatch, ur
     assert client.get("/mjpeg/auto-enc1").json()["detail"] == f"no answer from {shown}"
 
 
+# What the platform says about a connection that never opened
+# (api.describe_connection_failure, on releases after 0.42.1): the device
+# card's code and sentence, used for the codes whose words fit a tile.
+_LINK_LOCAL_URL = "http://169.254.10.1:8080/?action=stream"
+_NO_LINK_LOCAL = (
+    "Can't reach 169.254.10.1:8080. Wi-Fi, chosen in Settings > Network > Reach "
+    "devices through, has no 169.254 address to reach it from. Give Wi-Fi one, "
+    "or choose another adapter (or Every connected adapter) there."
+)
+
+
+def _platform_says(api, code, message):
+    """The platform's reading of every failed pull, and what it was asked."""
+    api.described = []
+
+    def describe(host, port, exc):
+        api.described.append((host, port, type(exc).__name__))
+        return {"code": code, "message": message} if code else None
+
+    api.describe_connection_failure = describe
+
+
+@pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
+def test_a_169_254_device_the_chosen_adapter_cannot_reach_is_given_the_platforms_sentence(
+    monkeypatch,
+):
+    import httpx
+
+    client, _, api = _mjpeg_client(monkeypatch, _LINK_LOCAL_URL)
+    _platform_says(api, "unreachable", _NO_LINK_LOCAL)
+    _upstream(monkeypatch, httpx.ConnectTimeout(""))
+
+    assert client.get("/mjpeg/auto-enc1").json()["detail"] == _NO_LINK_LOCAL
+    assert client.get("/delivery/auto-enc1").json()["fault"] == _NO_LINK_LOCAL
+    assert api.described == [("169.254.10.1", 8080, "ConnectTimeout")]
+    assert api.logs == [(f"preview 'Encoder 1': {_NO_LINK_LOCAL}." + _SERVER_REACHES, "warning")]
+
+
+@pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
+def test_the_platforms_unreachable_sentence_keeps_the_address_it_left_from(monkeypatch):
+    import httpx
+
+    said = "Can't reach 192.0.2.10:8080. Check the IP address and network."
+    client, _, api = _mjpeg_client(monkeypatch)
+    api.reach_devices_address = "192.168.1.78"
+    _platform_says(api, "unreachable", said)
+    _upstream(monkeypatch, httpx.ConnectError("[Errno 65] No route to host"))
+
+    assert client.get("/mjpeg/auto-enc1").json()["detail"] == f"{said} Tried from 192.168.1.78."
+
+
+@pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
+def test_a_refusal_is_given_the_platforms_sentence_without_the_route_hint(monkeypatch):
+    said = "Connection refused on 192.0.2.10:8080. Is the service enabled and the port correct?"
+    client, _, api = _mjpeg_client(monkeypatch)
+    _platform_says(api, "connection_refused", said)
+    _upstream(monkeypatch, _refused())
+
+    assert client.get("/mjpeg/auto-enc1").json()["detail"] == said
+    assert api.logs == [(f"preview 'Encoder 1': {said}", "warning")]
+
+
+@pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
+@pytest.mark.parametrize("code, message", [
+    ("tls_cert_untrusted", "Couldn't verify the TLS certificate for 192.0.2.10:8080. If the "
+     "device uses a self-signed certificate, turn off 'Verify SSL Certificate' for it."),
+    (None, None),
+], ids=["a sentence naming a setting the stream lacks", "nothing more known"])
+def test_otherwise_the_tile_keeps_the_plugins_own_words(monkeypatch, code, message):
+    import ssl
+
+    import httpx
+
+    client, _, api = _mjpeg_client(monkeypatch)
+    _platform_says(api, code, message)
+    _upstream(monkeypatch, _chained(ssl.SSLCertVerificationError(1, "certificate verify failed")))
+    assert client.get("/mjpeg/auto-enc1").json()["detail"] == (
+        "certificate of 192.0.2.10:8080 is not trusted")
+    _upstream(monkeypatch, httpx.ConnectTimeout(""))
+    assert client.get("/mjpeg/auto-enc1").json()["detail"] == "no answer from 192.0.2.10:8080"
+
+
 @pytest.mark.skipif(not _PLUGIN_IMPORTABLE, reason="fastapi/httpx/yaml not available")
 def test_a_chosen_adapter_with_no_address_is_the_reason_the_tile_is_given(monkeypatch):
     said = "Ethernet 2, chosen in Settings > Network > Reach devices through, has no address."

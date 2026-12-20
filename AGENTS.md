@@ -693,6 +693,28 @@ rule from `harness.reach_devices_address` and
 `harness.reach_devices_link_local_address` (the adapter's 169.254 address); both
 are empty by default, as with no adapter chosen.
 
+```python
+# Why a connection to a device failed before it opened, as the device card
+# says it (releases after 0.42.1; no capability needed). Pass what connecting
+# raised (an OSError, asyncio.TimeoutError or an httpx error). Returns
+# {"code": ..., "message": ...}, code one of the device card's offline
+# reasons (unreachable, connection_refused, tls_cert_untrusted, ...), or None
+# when nothing is known beyond the error itself.
+describe = getattr(api, "describe_connection_failure", None)
+said = describe(host, port, exc) if describe else None
+if said and said["code"] in ("unreachable", "connection_refused"):
+    reason = said["message"]
+```
+
+It carries what only the platform knows: a device at a 169.254 address that
+the adapter chosen in Reach devices through has no 169.254 address to reach
+gets a sentence naming the adapter and the fix. Some sentences name a device's
+settings (Verify SSL Certificate) that what your plugin shows may not have, so
+take the codes whose words fit and keep your own words for the rest, and for
+every failure on an earlier release (feature-detect it as above, or raise
+`min_openavc_version` to the release that has it). Video Panel's MJPEG preview
+asks it first (`integrations/video_panel/preview_pull.py`).
+
 A port the plugin opens itself (a media server, a receiver of its own) binds
 where Settings > Network > Accept connections from allows. Routes registered
 with `register_router` are served by OpenAVC's own listener and follow it

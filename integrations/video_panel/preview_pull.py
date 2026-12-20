@@ -11,6 +11,14 @@ each time it changes.
 Only the device's address is shown, host and port, never the URL: a URL can
 hold a login or a token, and whatever reaches a panel can be read by anyone
 standing at it.
+
+A connection that never opened is read by the platform first, where it can
+(``api.describe_connection_failure``, on OpenAVC releases after 0.42.1): its
+sentence for a device it could not reach or one that refused, which carries
+what only it knows, such as a 169.254 device the adapter chosen in Reach
+devices through has no address to reach. Its other sentences name a
+device's settings a stream does not have, so those keep the words here, as
+does every failure on an earlier release.
 """
 
 import asyncio
@@ -27,18 +35,19 @@ import httpx
 CONNECT_TIMEOUT = 10.0
 ANSWER_TIMEOUT = 15.0
 
-# The two reasons that say the device was never reached, which a network path
-# can cause; `unreached` recognises them by these words.
-_NO_ANSWER = "no answer from"
-_CANT_REACH = "can't reach"
+# The device card's codes whose sentences fit a tile, and whether each means
+# the device was never reached (which a network path can cause).
+_PLATFORM_CODES = {"unreachable": True, "connection_refused": False}
 
 
 class PullFailed(Exception):
-    """A preview pull that ended without a picture; ``reason`` says why."""
+    """A preview pull that ended without a picture; ``reason`` says why, and
+    ``unreached`` whether the device was never reached at all."""
 
-    def __init__(self, reason):
+    def __init__(self, reason, unreached=False):
         super().__init__(reason)
         self.reason = reason
+        self.unreached = unreached
 
 
 def new_client(local_ip):
@@ -53,13 +62,15 @@ def new_client(local_ip):
     return httpx.AsyncClient(timeout=httpx.Timeout(CONNECT_TIMEOUT, read=None), transport=transport)
 
 
-async def open_upstream(client, url, local_ip):
+async def open_upstream(client, url, local_ip, describe=None):
     """``(response, its raw chunks)`` once the device has answered 200 and
     sent its first picture.
 
     Raises :class:`PullFailed` with the reason otherwise, having closed
     ``client``. The waits for the status line and the first picture are each
     bounded by ANSWER_TIMEOUT, since the client's read timeout is not.
+    ``describe`` is the platform's ``describe_connection_failure``, or None
+    on a release without it.
     """
     try:
         upstream = await asyncio.wait_for(
@@ -70,7 +81,7 @@ async def open_upstream(client, url, local_ip):
         raise PullFailed(silent_failure(url))
     except httpx.HTTPError as exc:
         await client.aclose()
-        raise PullFailed(connect_failure(exc, url, local_ip))
+        raise connect_failure(exc, url, local_ip, describe)
     if upstream.status_code != 200:
         await upstream.aclose()
         await client.aclose()
@@ -111,12 +122,12 @@ class PreviewFaults:
     def __init__(self):
         self._reasons = {}
 
-    def failed(self, stream_id, name, reason, log):
+    def failed(self, stream_id, name, reason, log, unreached=False):
         if self._reasons.get(stream_id) == reason:
             return
         self._reasons[stream_id] = reason
         line = f"preview '{name}': {reason}"
-        if unreached(reason):
+        if unreached:
             line += (
                 ". The OpenAVC server has to be able to reach the device itself; "
                 "the panel never connects to it directly."
@@ -145,29 +156,50 @@ def endpoint(url):
     return f"{host}:{parsed.port}" if parsed.port else host
 
 
-def connect_failure(exc, url, local_ip=None):
-    """The reason for a pull that ended before the device sent a status line.
+def connect_failure(exc, url, local_ip=None, describe=None):
+    """:class:`PullFailed` for a pull that ended before the device sent a
+    status line.
 
     ``local_ip`` is the address the connection left from when Settings >
     Network > Reach devices through chose one. It is named for a device that
     was never reached, because leaving from the wrong network is a common cause
     of exactly that, and left out of everything else, which proves the device
-    was reached.
+    was reached. ``describe`` is the platform's reading, asked first.
     """
+    said = _platform_reason(exc, url, local_ip, describe)
+    if said is not None:
+        return said
     where = endpoint(url)
     cause = _cause(exc, (ConnectionRefusedError, ssl.SSLError))
     if isinstance(cause, ConnectionRefusedError):
-        return f"connection refused by {where}"
+        return PullFailed(f"connection refused by {where}")
     if isinstance(cause, ssl.SSLCertVerificationError):
-        return f"certificate of {where} is not trusted"
+        return PullFailed(f"certificate of {where} is not trusted")
     if isinstance(cause, ssl.SSLError):
-        return f"secure connection to {where} failed"
+        return PullFailed(f"secure connection to {where} failed")
     tried = f", tried from {local_ip}" if local_ip else ""
     if isinstance(exc, httpx.ConnectTimeout):
-        return f"{_NO_ANSWER} {where}{tried}"
+        return PullFailed(f"no answer from {where}{tried}", unreached=True)
     if isinstance(exc, httpx.ConnectError):
-        return f"{_CANT_REACH} {where}{tried}"
-    return f"no picture from {where}"
+        return PullFailed(f"can't reach {where}{tried}", unreached=True)
+    return PullFailed(f"no picture from {where}")
+
+
+def _platform_reason(exc, url, local_ip, describe):
+    """The platform's sentence for the pull, when it has one whose words fit
+    a tile; else None. A device it could not reach also names the address
+    the connection left from, as the plugin's own words do."""
+    if describe is None:
+        return None
+    parsed = httpx.URL(url)
+    said = describe(parsed.host, parsed.port, exc)
+    code = (said or {}).get("code")
+    if code not in _PLATFORM_CODES:
+        return None
+    reason = said["message"]
+    if _PLATFORM_CODES[code] and local_ip:
+        reason = f"{reason} Tried from {local_ip}."
+    return PullFailed(reason, unreached=_PLATFORM_CODES[code])
 
 
 def silent_failure(url):
@@ -178,11 +210,6 @@ def silent_failure(url):
 def status_failure(status, url):
     """The reason for a device that answered with something other than 200."""
     return f"HTTP {status} from {endpoint(url)}"
-
-
-def unreached(reason):
-    """Whether ``reason`` says the device was never reached at all."""
-    return reason.startswith((_NO_ANSWER, _CANT_REACH))
 
 
 def _cause(exc, kinds):

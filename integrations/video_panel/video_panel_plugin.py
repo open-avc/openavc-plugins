@@ -277,7 +277,7 @@ class VideoPanelPlugin:
     PLUGIN_INFO = {
         "id": "video_panel",
         "name": "Video Panel",
-        "version": "0.24.0",
+        "version": "0.24.1",
         "author": "OpenAVC",
         "description": "Show H.264 and H.265 video streams (IP cameras and other RTSP sources) on the panel.",
         "category": "integration",
@@ -1499,7 +1499,8 @@ class VideoPanelPlugin:
         try:
             response = await self._mjpeg_stream_response(url)
         except HTTPException as exc:
-            self._preview_faults.failed(stream_id, name, exc.detail, self.api.log)
+            unreached = getattr(exc.__cause__, "unreached", False)
+            self._preview_faults.failed(stream_id, name, exc.detail, self.api.log, unreached)
             raise
         self._preview_faults.answered(stream_id, name, self.api.log)
         return response
@@ -1688,10 +1689,12 @@ class VideoPanelPlugin:
             # The adapter chosen in Reach devices through has no address.
             raise HTTPException(502, str(exc))
         client = preview_pull.new_client(ip)
+        # Releases after 0.42.1 read a failed connection as a device card does.
+        describe = getattr(self.api, "describe_connection_failure", None)
         try:
-            upstream, chunks = await preview_pull.open_upstream(client, url, ip)
+            upstream, chunks = await preview_pull.open_upstream(client, url, ip, describe)
         except preview_pull.PullFailed as exc:
-            raise HTTPException(502, exc.reason)
+            raise HTTPException(502, exc.reason) from exc
 
         media_type = upstream.headers.get("content-type", "multipart/x-mixed-replace")
 
