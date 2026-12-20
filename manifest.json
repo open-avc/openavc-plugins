@@ -53,7 +53,7 @@
     },
     "streamdeck": {
       "files": {
-        "control_surfaces/streamdeck/README.md": "1b505a1b6cd6a6c73683bf5a8d400566c1ae355d19492f9f824e009a5e8be09b",
+        "control_surfaces/streamdeck/README.md": "09b4cd8e8f0d2b3b2d11674fe57a31eaa400bcf981b2d80f324318b5cb09ac5e",
         "control_surfaces/streamdeck/brightness.py": "18131c7138110cd651b26a22d216d43904553dc94b82b64410e09f386dff3487",
         "control_surfaces/streamdeck/conditions.py": "fc95b207c292cd3e838f1118c2d85c34a7208aa1d7905df652aaca659153b419",
         "control_surfaces/streamdeck/config_check.py": "29d1675131f8350c164617a65a444657f354cb48cf81cd561755ad92f0d7b818",
@@ -75,14 +75,14 @@
         "control_surfaces/streamdeck/macro_marks.py": "2bcdf33a8626defea4a088036b1fd2b445f7c4735bde6adeb8fddc421c5f001e",
         "control_surfaces/streamdeck/net_deck.py": "bc8b366f9a2edf9ac7659af96c7085fa38610c796378fe00e6ea8c5774698a38",
         "control_surfaces/streamdeck/pages.py": "4b9dd043afd244ab1b70d290dd70c80500ec4849984c67228f8d79095ff71650",
-        "control_surfaces/streamdeck/plugin.json": "f83caf6f02a8c272299f6b58b0869b86740569ed3f27acc0a478f0569f17b659",
+        "control_surfaces/streamdeck/plugin.json": "748d686ad41a4a728307812f7ee1c11a07ad97a635a85159d8eadae8d6d37d96",
         "control_surfaces/streamdeck/press_timing.py": "6afef1fc6fa36f9cc51fe5277ae82edf99fbed3072fb49b32583438e425438c3",
         "control_surfaces/streamdeck/reading_offline.py": "9391f3a47f756207677de858c3dc9484a099eff114780ec118dbd20ba03ddd65",
-        "control_surfaces/streamdeck/references.py": "984208a7d0ab347ecd4e170794d102b7a815b1889b93156af585a1dbaf6b43cd",
-        "control_surfaces/streamdeck/screens.py": "1115573dd87962a406c3fe26bc0a10e935938eda075cfc2d91cee1139ccfff88",
-        "control_surfaces/streamdeck/streamdeck_plugin.py": "060008cb28dc10df09142157609ac7bf3c50f4ed6d7ca8425e128a867dd8b129",
+        "control_surfaces/streamdeck/references.py": "aa6fd83286f3ddd38bbe05759a2d176304b8696aab08d4306231f5a9054a5922",
+        "control_surfaces/streamdeck/screens.py": "3e25ea93c6df25913b0d7a6e2a95449b3df104435d44b10c5fd8ac9f23217b0c",
+        "control_surfaces/streamdeck/streamdeck_plugin.py": "56e61e1ce8faddef58ee812eb6c99d3057f3071f14d37a602fbfbfa33ddec874",
         "control_surfaces/streamdeck/virtual_deck.py": "61e9cd9663a73eb1c7068ea0d7d8ce67718f0fa696f24617358db6bbb4a39aef",
-        "control_surfaces/streamdeck/watch_keys.py": "11954d07136b96f7e8d4aca546861af2d2f2afa19dba07f0a4799f8f6c8c46a5"
+        "control_surfaces/streamdeck/watch_keys.py": "22c641ee8a4ad8601cd53ba7f8ff94c1939045aaed76d8c380c631672d1c783d"
       }
     },
     "video_panel": {

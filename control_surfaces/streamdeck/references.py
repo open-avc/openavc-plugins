@@ -1,16 +1,15 @@
 """The macros a deck's config runs, the devices it sends commands to and the
-state keys its keys draw from, where a person finds each one.
+state keys it reads, where a person finds each one.
 
-Before a macro or a device is deleted, OpenAVC lists what still uses it. A
-deck's keys sit in a layout no settings schema describes, so OpenAVC asks the
-plugin class's ``config_references(config)``, and this answers it: one entry
-for each macro a key, a locked key, a dial or a touch strip zone runs, each
-device it sends a command to, and each state key a key draws from
-(``watch_keys.button_keys``: its live sources, its feedback and toggle keys,
-the presence key of each device those report from, and what its
-``visible_when`` reads), in the shared layout and in each deck's own
-(``decks``, named by ``deck_names``, else its serial), placed in the Stream
-Deck view's words ("Page 2, Key 5").
+Before a macro, a device or a variable is deleted, OpenAVC lists what still
+uses it. A deck's keys sit in a layout no settings schema describes, so
+OpenAVC asks the plugin class's ``config_references(config)``, and this
+answers it: one entry for each macro a key, a locked key, a dial or a touch
+strip zone runs, each device it sends a command to, and each state key a part
+of the deck reads, in the shared layout and in each deck's own (``decks``,
+named by ``deck_names``, else its serial), placed in the Stream Deck view's
+words: "Page 2, Key 5", "Dial 1", "Touch strip, Zone 2", "Info screen, Left
+item", "Page automation, Rule 1".
 
 Each place runs what the deck runs there. A key runs what its press, its Off
 and its Long Press run, each only when its mode sends it
@@ -19,14 +18,23 @@ nothing (``key_entries.page_buttons``). A dial runs each gesture it takes
 (``dials.DIAL_ACTIONS``), and a zone each touch (``dials.ZONE_ACTIONS``). A
 key, a dial or a page is numbered as the deck numbers it
 (``key_entries.slot_number``), and one on no key, dial or page runs nothing
-(as the config check says). A place names each macro and each device once,
-in the order its actions run, then each state key once.
+(as the config check says).
+
+Each place reads the state keys the deck reads there, asked of the same
+readers the deck subscribes from (watch_keys.py): a key what it draws from
+(``button_keys``), a dial the keys its adjusts change (``dial_keys``), a zone
+what it shows and the key its drag changes (``zone_keys``), each item the
+info screen shows (``screens.info_items``), and each paging and brightness
+rule what its condition reads (``rule_keys``). A rule is numbered as the view
+numbers it, by its place in its list. A place names each macro and each
+device once, in the order its actions run, then each state key once.
 """
 
 from .dials import DIAL_ACTIONS, ZONE_ACTIONS
 from .key_entries import action_list, entry_index, entry_page, global_buttons, objects, page_buttons
 from .key_press import actions_run, device_named, macro_named
-from .watch_keys import button_keys
+from .screens import info_items, info_shows_items
+from .watch_keys import button_keys, dial_keys, display_keys, rule_keys, zone_keys
 
 #: The field types OpenAVC reads a macro, a device and a state key under.
 MACRO_REF = "macro_ref"
@@ -51,18 +59,24 @@ def config_references(config):
 
 
 def _layout_references(cfg, deck):
-    """What one layout runs: its keys page by page as written, its locked
-    keys, its dials, then its touch strip zones."""
+    """What one layout runs and reads, in the order the view shows it: its
+    keys page by page as written, its locked keys, its dials, its touch
+    strip zones, its info screen, then its paging and brightness rules."""
     places = [(_key_place(cfg, entry), *_key_uses(entry)) for entry in page_buttons(cfg)]
     places += [
         (_slot_place("Key", entry, ", on every page"), *_key_uses(entry)) for entry in global_buttons(cfg)
     ]
     places += [
-        (_slot_place("Dial", dial), _run_by(dial, DIAL_ACTIONS), []) for dial in objects(cfg.get("dials"))
+        (_slot_place("Dial", dial), _run_by(dial, DIAL_ACTIONS), dial_keys(dial))
+        for dial in objects(cfg.get("dials"))
     ]
     places += [
-        (f"Touch strip, Zone {i + 1}", _run_by(zone, ZONE_ACTIONS), []) for i, zone in enumerate(_zones(cfg))
+        (f"Touch strip, Zone {i + 1}", _run_by(zone, ZONE_ACTIONS), zone_keys(zone))
+        for i, zone in enumerate(_zones(cfg))
     ]
+    places += _info_places(cfg.get("info_strip"))
+    places += _rule_places(cfg, "auto_page", "Page automation")
+    places += _rule_places(cfg, "auto_brightness", "Brightness automation")
     return [
         {"type": kind, "value": value, "where": f"{deck}{place}"}
         for place, actions, keys in places if place is not None
@@ -110,6 +124,29 @@ def _slot_place(noun, entry, after=""):
 def _run_by(entry, fields):
     """The actions in ``entry``'s ``fields``, in order."""
     return [action for field in fields for action in action_list(entry.get(field))]
+
+
+#: The info screen's items, as the view names them when it shows two.
+_INFO_ITEM_NAMES = ("Left item", "Right item")
+
+
+def _info_places(info):
+    """The info screen's places and the keys each reads: the screen itself,
+    or each item it shows side by side (``screens.info_items``)."""
+    elements = info_items(info, 0)
+    names = [f"Info screen, {name}" for name in _INFO_ITEM_NAMES] if info_shows_items(info) else ["Info screen"]
+    return [(name, [], display_keys(element)) for name, element in zip(names, elements)]
+
+
+def _rule_places(cfg, field, title):
+    """Each rule in the ``field`` list and the keys its condition reads,
+    numbered by its place in the list as the view numbers it."""
+    rules = cfg.get(field)
+    if not isinstance(rules, list):
+        return []
+    return [
+        (f"{title}, Rule {i + 1}", [], rule_keys(rule)) for i, rule in enumerate(rules) if isinstance(rule, dict)
+    ]
 
 
 def _zones(cfg):

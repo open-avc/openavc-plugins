@@ -1,18 +1,21 @@
-"""The macros a deck's config runs and the devices it sends commands to, for
-OpenAVC's delete check.
+"""The macros a deck's config runs, the devices it sends commands to and the
+state keys it reads, for OpenAVC's delete check.
 
-Before a macro or a device is deleted, OpenAVC lists what still uses it, a
-plugin's settings included. A deck's keys sit in a layout no settings schema
-describes, so OpenAVC asks the plugin class's ``config_references`` for them
-(``control_surfaces/streamdeck/references.py``): one entry for each macro a
-key, a locked key, a dial or a touch strip zone runs, and each device it
-sends a command to, placed the way the Stream Deck view names it. A place
-lists only what the deck runs there.
+Before a macro, a device or a variable is deleted, OpenAVC lists what still
+uses it, a plugin's settings included. A deck's keys sit in a layout no
+settings schema describes, so OpenAVC asks the plugin class's
+``config_references`` for them (``control_surfaces/streamdeck/references.py``):
+one entry for each macro a key, a locked key, a dial or a touch strip zone
+runs, each device it sends a command to, and each state key a key, a dial, a
+zone, the info screen or a paging or brightness rule reads, placed the way
+the Stream Deck view names it. A place lists only what the deck runs and
+reads there.
 
-The last test hands the plugin class to OpenAVC's own reader
-(``core/plugin_config.config_references``) from the checkout beside this
-one, so the answer's shape is the one the platform reads; it skips without a
-checkout, and CI runs it on a fresh clone of the platform.
+The last tests hand the plugin class to OpenAVC's own readers (its
+``core/plugin_config.config_references``, the device walk and the key
+readers) from the checkout beside this one, so the answer's shape is the one
+the platform reads; they skip without a checkout, and CI runs them on a fresh
+clone of the platform.
 """
 
 import sys
@@ -232,6 +235,116 @@ def test_a_key_a_locked_key_shadows_draws_nothing():
     assert _places(config, "var.locked") == ["Key 1, on every page"]
 
 
+def _keys_by_place(config):
+    """Each place that reads a state key, with the keys it names, in order."""
+    places = {}
+    for ref in config_references(config):
+        if ref["type"] == "state_key":
+            places.setdefault(ref["where"], []).append(ref["value"])
+    return places
+
+
+def test_a_dial_names_the_key_each_of_its_adjusts_changes():
+    config = {"dials": [
+        {"index": 0, "adjust": {"key": "var.level"}, "pressed_adjust": {"key": "var.trim"}},
+        {"index": 1, "pressed_adjust": {"key": "var.fine", "step": 0.1}},
+        {"index": 2, "adjust": {"key": ""}, "pressed_adjust": {"step": 1}},
+        {"index": 3, "adjust": "var.level"},
+        {"index": None, "adjust": {"key": "var.unplaced"}},
+    ]}
+    assert _keys_by_place(config) == {"Dial 1": ["var.level", "var.trim"], "Dial 2": ["var.fine"]}
+
+
+def test_a_dial_names_what_it_runs_then_the_keys_it_changes():
+    config = {"dials": [{"index": 0, "press": _macro("lights_on"), "adjust": {"key": "var.level"}}]}
+    assert [(ref["type"], ref["value"]) for ref in config_references(config)] == [
+        ("macro_ref", "lights_on"), ("state_key", "var.level"),
+    ]
+
+
+def test_a_touch_strip_zone_names_what_it_shows_and_the_key_its_drag_changes():
+    zone = {
+        "label_source": "device.projector.input",
+        "value_source": "device.projector.lamp_hours",
+        "feedback": {"key": "var.alarm"},
+        "drag_adjust": {"key": "var.level", "fader": True, "min": 0, "max": 100},
+    }
+    config = {"touchscreen": {"zones": [{"label": "Fixed"}, zone, {"drag_adjust": {"key": ""}}]}}
+    assert _keys_by_place(config) == {"Touch strip, Zone 2": [
+        "device.projector.input", "device.projector.lamp_hours", "var.alarm",
+        "device.projector.presence", "var.level",
+    ]}
+
+
+def test_the_info_screen_names_the_key_it_shows():
+    config = {"info_strip": {"source": "state", "key": "device.projector.power"}}
+    assert _keys_by_place(config) == {"Info screen": ["device.projector.power", "device.projector.presence"]}
+
+
+def test_the_info_screens_two_items_are_named_as_the_view_names_them():
+    config = {"info_strip": {"items": [
+        "not an item",
+        {"key": "var.room_temp"},
+        {"source": "text", "text": "Welcome", "feedback": {"key": "var.alarm"}},
+        {"key": "var.not_shown"},
+    ]}}
+    assert _keys_by_place(config) == {
+        "Info screen, Left item": ["var.room_temp"],
+        "Info screen, Right item": ["var.alarm"],
+    }
+
+
+def test_an_info_screen_that_reads_nothing_is_not_named():
+    for info in ({"source": "text", "text": "Welcome"}, {"source": "blank"}, "clock", {"items": []}):
+        assert config_references({"info_strip": info}) == []
+
+
+def test_each_paging_and_brightness_rule_is_numbered_as_the_view_numbers_it():
+    config = {
+        "auto_page": [
+            {"page": 1, "when": {"key": "var.mode", "operator": "eq", "value": "off"}},
+            "not a rule",
+            {"page": 2, "when": {"any": [
+                {"key": "device.projector.power", "operator": "eq", "value": "on"},
+                {"key": "var.mode", "operator": "eq", "value": "present"},
+            ]}},
+        ],
+        "auto_brightness": [
+            {"level": 20, "when": {"key": "var.night", "operator": "truthy"}},
+            {"level": 90},
+        ],
+    }
+    assert _keys_by_place(config) == {
+        "Page automation, Rule 1": ["var.mode"],
+        "Page automation, Rule 3": ["device.projector.power", "var.mode"],
+        "Brightness automation, Rule 1": ["var.night"],
+    }
+
+
+def test_a_rule_list_that_is_no_list_reads_nothing():
+    config = {"auto_page": {"page": 1, "when": {"key": "var.mode"}}, "auto_brightness": "dim"}
+    assert config_references(config) == []
+
+
+def test_every_part_of_a_layout_is_read_in_the_order_the_view_shows_it():
+    reads = {"key": "var.mode", "operator": "truthy"}
+    layout = {
+        "buttons": [{"index": 0, "bindings": {"feedback": {"key": "var.mode"}}}],
+        "global_buttons": [{"index": 1, "bindings": {"visible_when": reads}}],
+        "dials": [{"index": 0, "adjust": {"key": "var.mode"}}],
+        "touchscreen": {"zones": [{"value_source": "var.mode"}]},
+        "info_strip": {"key": "var.mode"},
+        "auto_page": [{"page": 1, "when": reads}],
+        "auto_brightness": [{"level": 10, "when": reads}],
+    }
+    config = {"deck_names": {"AL12": "Lectern"}, "decks": {"AL12": layout}}
+    assert _places(config, "var.mode") == [
+        "Lectern: Page 1, Key 1", "Lectern: Key 2, on every page", "Lectern: Dial 1",
+        "Lectern: Touch strip, Zone 1", "Lectern: Info screen", "Lectern: Page automation, Rule 1",
+        "Lectern: Brightness automation, Rule 1",
+    ]
+
+
 def test_the_platform_reads_the_decks_answer():
     try:
         from openavc.core.plugin_config import ConfigReference
@@ -283,3 +396,62 @@ def test_a_device_delete_on_the_platform_lists_the_keys_that_send_to_it():
         ]
     finally:
         unregister_plugin_class(plugin_id)
+
+
+def _project_with_deck(config):
+    from openavc.core.project_loader import ProjectConfig
+    from control_surfaces.streamdeck.streamdeck_plugin import StreamDeckPlugin
+
+    plugin_id = StreamDeckPlugin.PLUGIN_INFO["id"]
+    return ProjectConfig.model_validate({
+        "project": {"id": "p", "name": "P"},
+        "plugins": {plugin_id: {"enabled": False, "config": config}},
+    })
+
+
+@pytest.fixture
+def deck_registered():
+    try:
+        from openavc.core.plugin_loader import register_plugin_class, unregister_plugin_class
+    except ImportError as exc:
+        pytest.skip(f"needs an OpenAVC checkout: {exc}")
+    from control_surfaces.streamdeck.streamdeck_plugin import StreamDeckPlugin
+
+    register_plugin_class(StreamDeckPlugin)
+    yield StreamDeckPlugin.PLUGIN_INFO["name"]
+    unregister_plugin_class(StreamDeckPlugin.PLUGIN_INFO["id"])
+
+
+def test_a_device_delete_on_the_platform_lists_every_part_that_reads_the_device(deck_registered):
+    try:
+        from openavc.core.device_references import find_device_references
+    except ImportError as exc:
+        pytest.skip(f"needs an OpenAVC checkout whose device walk reads plugin settings: {exc}")
+    reads_power = {"key": "device.projector.power", "operator": "eq", "value": "on"}
+    project = _project_with_deck({
+        "touchscreen": {"zones": [{"value_source": "device.projector.lamp_hours"}]},
+        "info_strip": {"items": [{"key": "var.room_temp"}, {"key": "device.projector.input"}]},
+        "auto_page": [{"page": 1, "when": reads_power}],
+        "auto_brightness": [{"level": 10, "when": {"key": "var.night"}}, {"level": 90, "when": reads_power}],
+    })
+    assert [ref.message for ref in find_device_references(project, "projector")] == [
+        f'Plugin "{deck_registered}": Touch strip, Zone 1',
+        f'Plugin "{deck_registered}": Info screen, Right item',
+        f'Plugin "{deck_registered}": Page automation, Rule 1',
+        f'Plugin "{deck_registered}": Brightness automation, Rule 2',
+    ]
+
+
+def test_a_variable_only_a_dial_changes_is_in_use_on_the_platform(deck_registered):
+    try:
+        from openavc.cloud.tools.key_reads import plugin_settings_reading
+    except ImportError as exc:
+        pytest.skip(f"needs an OpenAVC checkout whose key readers read plugin settings: {exc}")
+    project = _project_with_deck({
+        "dials": [{"index": 0, "pressed_adjust": {"key": "var.trim"}}],
+        "touchscreen": {"zones": [{"drag_adjust": {"key": "var.trim"}}]},
+    })
+    assert [found["message"] for found in plugin_settings_reading(project, "var.trim")] == [
+        f'Plugin "{deck_registered}": Dial 1',
+        f'Plugin "{deck_registered}": Touch strip, Zone 1',
+    ]

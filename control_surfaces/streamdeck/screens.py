@@ -73,16 +73,22 @@ def _as_element(entry):
     return element
 
 
+def info_shows_items(info):
+    """True when an ``info_strip`` config lays out its ``items`` side by side
+    (one of them is an object), not itself as the one element."""
+    return isinstance(info, dict) and bool(objects(info.get("items")))
+
+
 def info_items(info, width):
     """The info screen's elements with their pixel bounds across ``width``:
-    the first ``_INFO_ITEMS_FIT`` objects in ``items`` side by side, else the
-    config itself as one element the full width; none for a config that is
-    not an object."""
+    the first ``_INFO_ITEMS_FIT`` objects in ``items`` side by side
+    (``info_shows_items``), else the config itself as one element the full
+    width; none for a config that is not an object."""
     if not isinstance(info, dict):
         return []
+    if not info_shows_items(info):
+        return [{**_as_element(info), "x": 0, "w": width}]
     items = [_as_element(item) for item in objects(info.get("items"))]
     items = items[:_INFO_ITEMS_FIT]
-    if not items:
-        return [{**_as_element(info), "x": 0, "w": width}]
     slot = width // len(items)
     return [{**item, "x": i * slot, "w": slot} for i, item in enumerate(items)]

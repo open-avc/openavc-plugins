@@ -11,6 +11,13 @@ follow it. The deck session holds its ``DeckWatch`` as it is (``watch``), so a
 new part of a deck that redraws on its own keys is one set here and its
 reaction in the plugin's ``_on_state_change``.
 
+What each part of a deck reads is answered once, part by part
+(``button_keys``, ``dial_keys``, ``zone_keys``, ``display_keys`` for an info
+screen element, ``rule_keys``), and the delete check (references.py) names a
+part from the same readers. It names more than a deck subscribes to: a dial's
+``pressed_adjust`` key and a zone's ``drag_adjust`` key are read when the
+dial turns or the zone is dragged, never redrawn on.
+
 Three rules worth knowing before changing this:
 
 - A reading a part draws (a live source, a feedback key, a toggle key)
@@ -72,7 +79,7 @@ def _feedback_key(element):
     return []
 
 
-def _display_keys(element):
+def display_keys(element):
     """A display element's live sources and its feedback key, with the
     presence key of each device they report from."""
     sources = [element[field] for field in _SOURCE_FIELDS if element.get(field)]
@@ -100,14 +107,26 @@ def button_watches_key(btn, key):
     return key in button_keys(btn)
 
 
+def dial_keys(dial):
+    """The state keys a dial's entry changes, each read before it is written:
+    its ``adjust`` key, then its ``pressed_adjust`` key, each only when it
+    names one (dials.live_adjust)."""
+    adjusts = (live_adjust(dial.get(field)) for field in ("adjust", "pressed_adjust"))
+    return [adjust["key"] for adjust in adjusts if adjust is not None]
+
+
+def zone_keys(zone):
+    """The state keys a strip zone reads: what it shows (display_keys), then
+    the key its ``drag_adjust`` changes, when it names one."""
+    drag = live_adjust(zone.get("drag_adjust"))
+    return display_keys(zone) + ([drag["key"]] if drag is not None else [])
+
+
 def zone_watches_key(zone, key):
     """True when a strip zone's drawing depends on a state key (its sources,
     its feedback key, the presence of the devices those report from, or its
     ``drag_adjust`` key)."""
-    if key in _display_keys(zone):
-        return True
-    drag = zone.get("drag_adjust")
-    return isinstance(drag, dict) and drag.get("key") == key
+    return key in zone_keys(zone)
 
 
 def keys_watching(cfg, page, key):
@@ -121,12 +140,17 @@ def keys_watching(cfg, page, key):
                 yield key_index
 
 
-def _rule_keys(rules):
-    """Every key the ``when`` of a list of rules reads (auto_page,
+def rule_keys(rule):
+    """The state keys one rule's ``when`` reads (auto_page,
     auto_brightness)."""
+    return condition_state_keys(rule.get("when"))
+
+
+def _rule_keys(rules):
+    """Every key the ``when`` of a list of rules reads."""
     keys = set()
     for rule in objects(rules):
-        keys.update(condition_state_keys(rule.get("when")))
+        keys.update(rule_keys(rule))
     return keys
 
 
@@ -135,7 +159,7 @@ def _strip_keys(cfg):
     dial's live adjust key (the zones under the dials show those values)."""
     keys = set()
     for zone in declared_zones(cfg):
-        keys.update(_display_keys(zone))
+        keys.update(display_keys(zone))
     for dial in objects(cfg.get("dials", [])):
         adjust = live_adjust(dial.get("adjust"))
         if adjust is not None:
@@ -146,7 +170,7 @@ def _strip_keys(cfg):
 def _info_keys(info_items):
     keys = set()
     for element in info_items:
-        keys.update(_display_keys(element))
+        keys.update(display_keys(element))
     return keys
 
 
