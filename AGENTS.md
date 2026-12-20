@@ -706,9 +706,9 @@ if said and said["code"] in ("unreachable", "connection_refused"):
     reason = said["message"]
 ```
 
-It carries what only the platform knows: a device at a 169.254 address that
-the adapter chosen in Reach devices through has no 169.254 address to reach
-gets a sentence naming the adapter and the fix. Some sentences name a device's
+It includes what only the platform knows: for a device at a 169.254 address
+that the adapter chosen in Reach devices through has no 169.254 address to
+reach, the sentence gives the adapter's name and the fix. Some sentences name a device's
 settings (Verify SSL Certificate) that what your plugin shows may not have, so
 take the codes whose words fit and keep your own words for the rest, and for
 every failure on an earlier release (feature-detect it as above, or raise
