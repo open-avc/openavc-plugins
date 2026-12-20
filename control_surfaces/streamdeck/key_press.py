@@ -42,7 +42,7 @@ The plugin's tests hold all of it to OpenAVC's own rules over a case file
 named there.
 """
 
-from .key_entries import action_list
+from .key_entries import action_list, is_variable_key
 
 #: The modes a key's press has, as a touch panel knows them; the deck reads
 #: any other as a tap. The config check names them in this order.
@@ -176,6 +176,14 @@ def device_named(action):
     """The device an action sends a command to: a device.command action
     naming its device as text; None for any other action."""
     return _named(action, "device.command", "device")
+
+
+def variable_written(action):
+    """The user variable's key a state.set action writes (``var.<name>``,
+    as text); None for any other action, and for a key the deck writes
+    elsewhere or refuses (key_entries.write_door)."""
+    key = _named(action, "state.set", "key")
+    return key if key is not None and is_variable_key(key) else None
 
 
 def actions_run(bindings):

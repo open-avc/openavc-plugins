@@ -5,8 +5,10 @@ Before a macro, a device or a variable is deleted, OpenAVC lists what still
 uses it. A deck's keys sit in a layout no settings schema describes, so
 OpenAVC asks the plugin class's ``config_references(config)``, and this
 answers it: one entry for each macro a key, a locked key, a dial or a touch
-strip zone runs, each device it sends a command to, and each state key a part
-of the deck reads, in the shared layout and in each deck's own (``decks``,
+strip zone runs, each device it sends a command to, each variable it sets
+(``key_press.variable_written``: only a ``var.*`` key, the one kind of key a
+Set Variable action writes outside the deck's own state), and each state key
+a part of the deck reads, in the shared layout and in each deck's own (``decks``,
 named by ``deck_names``, else its serial), placed in the Stream Deck view's
 words: "Page 2, Key 5", "Dial 1", "Touch strip, Zone 2", "Info screen, Left
 item", "Page automation, Rule 1".
@@ -26,13 +28,14 @@ readers the deck subscribes from (watch_keys.py): a key what it draws from
 what it shows and the key its drag changes (``zone_keys``), each item the
 info screen shows (``screens.info_items``), and each paging and brightness
 rule what its condition reads (``rule_keys``). A rule is numbered as the view
-numbers it, by its place in its list. A place names each macro and each
-device once, in the order its actions run, then each state key once.
+numbers it, by its place in its list. A place names each macro, device and
+variable it sets once, in the order its actions run, then each state key it
+reads once.
 """
 
 from .dials import DIAL_ACTIONS, ZONE_ACTIONS
 from .key_entries import action_list, entry_index, entry_page, global_buttons, objects, page_buttons
-from .key_press import actions_run, device_named, macro_named
+from .key_press import actions_run, device_named, macro_named, variable_written
 from .screens import info_items, info_shows_items
 from .watch_keys import button_keys, dial_keys, display_keys, rule_keys, zone_keys
 
@@ -91,12 +94,13 @@ def _key_uses(entry):
 
 
 #: What an action names, by the field type OpenAVC reads it under.
-_ACTION_NAMES = ((MACRO_REF, macro_named), (DEVICE_REF, device_named))
+_ACTION_NAMES = ((MACRO_REF, macro_named), (DEVICE_REF, device_named), (STATE_KEY, variable_written))
 
 
 def _names(actions, keys):
     """What each action names, in order (a macro it runs, a device it sends
-    a command to), then each state key read; each an id written as text."""
+    a command to, a variable it sets), then each state key read; each an id
+    written as text."""
     named = [(kind, name(action)) for action in actions for kind, name in _ACTION_NAMES]
     named += [(STATE_KEY, key) for key in keys]
     return [(kind, value) for kind, value in named if isinstance(value, str) and value]

@@ -455,3 +455,44 @@ def test_a_variable_only_a_dial_changes_is_in_use_on_the_platform(deck_registere
         f'Plugin "{deck_registered}": Dial 1',
         f'Plugin "{deck_registered}": Touch strip, Zone 1',
     ]
+
+
+def _set(key, value="on"):
+    return {"action": "state.set", "key": key, "value": value}
+
+
+def test_a_key_a_dial_and_a_zone_name_the_variable_their_set_variable_writes():
+    config = {
+        "buttons": [_key(0, _set("var.scene"), _macro("lights_on"))],
+        "dials": [{"index": 0, "cw": _set("var.scene", "up")}],
+        "touchscreen": {"zones": [{"touch": _set("var.scene")}]},
+    }
+    assert [(ref["type"], ref["value"], ref["where"]) for ref in config_references(config)] == [
+        ("state_key", "var.scene", "Page 1, Key 1"),
+        ("macro_ref", "lights_on", "Page 1, Key 1"),
+        ("state_key", "var.scene", "Dial 1"),
+        ("state_key", "var.scene", "Touch strip, Zone 1"),
+    ]
+
+
+def test_a_set_variable_the_deck_does_not_write_names_nothing():
+    config = {"buttons": [
+        _key(0, _set("device.projector.power")),
+        _key(1, _set("plugin.streamdeck.mode")),
+        _key(2, _set("")),
+        _key(3, {"action": "state.set", "key": 5}),
+        _key(4, _macro("evening"), mode="tap_hold", hold_action=_set("var.held"), hold_threshold_ms=500),
+        _key(5, _macro("evening"), off_action=_set("var.not_sent")),
+    ]}
+    assert _keys_by_place(config) == {"Page 1, Key 5": ["var.held"]}
+
+
+def test_a_variable_only_a_set_variable_writes_is_in_use_on_the_platform(deck_registered):
+    try:
+        from openavc.cloud.tools.key_reads import plugin_settings_reading
+    except ImportError as exc:
+        pytest.skip(f"needs an OpenAVC checkout whose key readers read plugin settings: {exc}")
+    project = _project_with_deck({"buttons": [_key(0, _set("var.scene"))]})
+    assert [found["message"] for found in plugin_settings_reading(project, "var.scene")] == [
+        f'Plugin "{deck_registered}": Page 1, Key 1',
+    ]

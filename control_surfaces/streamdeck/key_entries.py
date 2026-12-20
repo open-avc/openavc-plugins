@@ -126,9 +126,14 @@ def write_door(key, plugin_id):
     the panel's plugin bridge keeps too). ``key`` must be text."""
     if key.startswith(f"plugin.{plugin_id}."):
         return "state"
-    if key.startswith(_VARIABLE_PREFIX):
+    if is_variable_key(key):
         return "variable"
     return None
+
+
+def is_variable_key(key):
+    """True when ``key`` (text) is a ``var.*`` user variable's key."""
+    return key.startswith(_VARIABLE_PREFIX)
 
 
 def variable_name(key):
