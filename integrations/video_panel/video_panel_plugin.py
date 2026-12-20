@@ -1499,8 +1499,7 @@ class VideoPanelPlugin:
         try:
             response = await self._mjpeg_stream_response(url)
         except HTTPException as exc:
-            unreached = getattr(exc.__cause__, "unreached", False)
-            self._preview_faults.failed(stream_id, name, exc.detail, self.api.log, unreached)
+            self._preview_faults.failed(stream_id, name, exc, self.api.log)
             raise
         self._preview_faults.answered(stream_id, name, self.api.log)
         return response
@@ -1689,10 +1688,8 @@ class VideoPanelPlugin:
             # The adapter chosen in Reach devices through has no address.
             raise HTTPException(502, str(exc))
         client = preview_pull.new_client(ip)
-        # Releases after 0.42.1 read a failed connection as a device card does.
-        describe = getattr(self.api, "describe_connection_failure", None)
         try:
-            upstream, chunks = await preview_pull.open_upstream(client, url, ip, describe)
+            upstream, chunks = await preview_pull.open_upstream(client, url, ip, self.api)
         except preview_pull.PullFailed as exc:
             raise HTTPException(502, exc.reason) from exc
 

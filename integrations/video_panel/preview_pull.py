@@ -62,16 +62,17 @@ def new_client(local_ip):
     return httpx.AsyncClient(timeout=httpx.Timeout(CONNECT_TIMEOUT, read=None), transport=transport)
 
 
-async def open_upstream(client, url, local_ip, describe=None):
+async def open_upstream(client, url, local_ip, api=None):
     """``(response, its raw chunks)`` once the device has answered 200 and
     sent its first picture.
 
     Raises :class:`PullFailed` with the reason otherwise, having closed
     ``client``. The waits for the status line and the first picture are each
     bounded by ANSWER_TIMEOUT, since the client's read timeout is not.
-    ``describe`` is the platform's ``describe_connection_failure``, or None
-    on a release without it.
+    ``api`` reads a failed connection as a device card does on releases after
+    0.42.1 (``describe_connection_failure``).
     """
+    describe = getattr(api, "describe_connection_failure", None)
     try:
         upstream = await asyncio.wait_for(
             client.send(client.build_request("GET", url), stream=True), ANSWER_TIMEOUT
@@ -122,7 +123,10 @@ class PreviewFaults:
     def __init__(self):
         self._reasons = {}
 
-    def failed(self, stream_id, name, reason, log, unreached=False):
+    def failed(self, stream_id, name, why, log):
+        """``why``: the pull's HTTPException (its reason the detail, the
+        PullFailed it came from its cause), or a reason alone."""
+        reason, unreached = _reason_of(why)
         if self._reasons.get(stream_id) == reason:
             return
         self._reasons[stream_id] = reason
@@ -147,6 +151,14 @@ class PreviewFaults:
         if fault:
             answer["fault"] = fault
         return answer
+
+
+def _reason_of(why):
+    """(the reason, whether the device was never reached) of a failed pull."""
+    cause = getattr(why, "__cause__", None)
+    if isinstance(cause, PullFailed):
+        return cause.reason, cause.unreached
+    return getattr(why, "detail", why), False
 
 
 def endpoint(url):
