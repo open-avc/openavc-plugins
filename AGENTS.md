@@ -601,7 +601,9 @@ URL, a PIN exchange, or a deliberate decision to serve something harmless
 openly). Return `401` on a bad credential — the platform's per-IP rate limiter
 counts 401 responses toward its brute-force throttle. Keep guest handlers
 minimal and read-only where possible; never expose project mutation, code
-execution, or other plugins' data through a guest route.
+execution, or other plugins' data through a guest route. From OpenAVC releases
+after 0.42.1, a guest request's body is at most 256 KB: a larger one is
+refused with `413` before the handler sees it.
 
 **Guest tokens (code→token exchange, requires: guest_endpoints).** When the
 guest credential is something a person types once (a join code, a PIN), don't
