@@ -673,9 +673,11 @@ path = ask() if callable(ask) else "/myshare"
 # can pin device traffic to one adapter on a computer with several networks.
 # Returns that adapter's address, or None when no adapter is chosen and for a
 # host on this computer (your own sidecar, a local service). A host at a
-# 169.254 address gets the adapter's own 169.254 address when it holds one.
-# While the chosen adapter has no address at all it raises ConnectionError,
-# with a sentence naming the adapter: handle it as a connection that failed.
+# 169.254 address gets the adapter's own 169.254 address when it holds one,
+# and a host at an IPv6 address one of the adapter's IPv6 addresses (releases
+# after 0.42.1). While the chosen adapter has no address at all, or no IPv6
+# address for a host at one, it raises ConnectionError, with a sentence naming
+# the adapter: handle it as a connection that failed.
 # Ask for every connection, not once at start: the address follows DHCP.
 ip = api.local_address(host)
 local_addr = (ip, 0) if ip else None
@@ -694,8 +696,9 @@ elsewhere) unbound: the chosen adapter may have no route to them. A plugin
 that calls `local_address` sets `min_openavc_version` to at least `0.37.0`,
 or feature-detects it with `getattr(api, "local_address", None)` and connects
 unbound when it is missing. In tests, `PluginTestHarness` answers it by the same
-rule from `harness.reach_devices_address` and
-`harness.reach_devices_link_local_address` (the adapter's 169.254 address); both
+rule from `harness.reach_devices_address`,
+`harness.reach_devices_link_local_address` (the adapter's 169.254 address) and
+`harness.reach_devices_ipv6_addresses` (a list, in releases after 0.42.1); all
 are empty by default, as with no adapter chosen.
 
 ```python
