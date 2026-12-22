@@ -562,7 +562,10 @@ api.register_router(router)
 # Proxy an incoming request to another URL (requires: http_endpoints)
 # Forwards method, body, query, and headers; refuses internal/loopback hosts
 # unless allow_internal=True (explicit opt-in for a plugin's own localhost
-# sidecar).
+# sidecar). What the browser signed in to OpenAVC with (Authorization, Cookie,
+# X-API-Key, the plugin token) is not forwarded, and an upstream's cookies do
+# not come back (OpenAVC releases after 0.42.1). An upstream with a login of its
+# own takes it in the URL: "http://user:password@127.0.0.1:9000/path".
 resp = await api.proxy_to("http://127.0.0.1:9000/path", request, allow_internal=True)
 
 # Where is this viewer, and may a cloud-gated feature reach them?
