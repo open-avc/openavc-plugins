@@ -75,12 +75,12 @@
         "control_surfaces/streamdeck/macro_marks.py": "2bcdf33a8626defea4a088036b1fd2b445f7c4735bde6adeb8fddc421c5f001e",
         "control_surfaces/streamdeck/net_deck.py": "bc8b366f9a2edf9ac7659af96c7085fa38610c796378fe00e6ea8c5774698a38",
         "control_surfaces/streamdeck/pages.py": "4b9dd043afd244ab1b70d290dd70c80500ec4849984c67228f8d79095ff71650",
-        "control_surfaces/streamdeck/plugin.json": "748d686ad41a4a728307812f7ee1c11a07ad97a635a85159d8eadae8d6d37d96",
+        "control_surfaces/streamdeck/plugin.json": "7a2f8aecce58d45293d12ce4df15a175ef3135079b958d318e4d42255bca97f5",
         "control_surfaces/streamdeck/press_timing.py": "6afef1fc6fa36f9cc51fe5277ae82edf99fbed3072fb49b32583438e425438c3",
-        "control_surfaces/streamdeck/reading_offline.py": "9391f3a47f756207677de858c3dc9484a099eff114780ec118dbd20ba03ddd65",
+        "control_surfaces/streamdeck/reading_offline.py": "4d493d97881dfc2a5502ff4911c4efd27f5053406aa77e3374cb1b52f8beb6ab",
         "control_surfaces/streamdeck/references.py": "422f9fc61faf46079bc229592ac4d738614a2134c19be27463e050731fa86721",
         "control_surfaces/streamdeck/screens.py": "3e25ea93c6df25913b0d7a6e2a95449b3df104435d44b10c5fd8ac9f23217b0c",
-        "control_surfaces/streamdeck/streamdeck_plugin.py": "56e61e1ce8faddef58ee812eb6c99d3057f3071f14d37a602fbfbfa33ddec874",
+        "control_surfaces/streamdeck/streamdeck_plugin.py": "25e1835dc9a6cbe2d015102c573dda21005ba1bcf06a337095585add37093acf",
         "control_surfaces/streamdeck/virtual_deck.py": "61e9cd9663a73eb1c7068ea0d7d8ce67718f0fa696f24617358db6bbb4a39aef",
         "control_surfaces/streamdeck/watch_keys.py": "22c641ee8a4ad8601cd53ba7f8ff94c1939045aaed76d8c380c631672d1c783d"
       }

@@ -33,7 +33,7 @@ asleep is away here, as it is on a panel control that wakes nothing.
 PLATFORM_DEVICE_KEYS = frozenset({
     "asleep", "connected", "driver_not_loaded", "enabled", "name", "offline_detail", "offline_reason",
     "orphan_reason", "orphaned", "paused", "paused_for", "presence",
-    "reconnect_attempt", "reconnect_failed", "restarting", "wake_command", "web_ui_url",
+    "reconnect_attempt", "reconnect_failed", "restart_seconds", "restarting", "wake_command", "web_ui_url",
 })
 
 #: A child entity's props the platform writes
