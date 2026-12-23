@@ -1651,7 +1651,7 @@ PLUGIN_INFO = {
 
 | Type | Description | Fields |
 |------|-------------|--------|
-| `library_load` | Check if library can be loaded via ctypes | `names: {System: "lib_name"}` |
+| `library_load` | Check if the library can be found: its file in `plugin_repo/.deps/`, or a system library `ctypes.util.find_library` knows. It is not loaded, so a library built for another processor still passes; raise `PluginRefusal` from `start()` when loading it fails | `names: {System: "lib_name"}` |
 | `env_var` | Check if environment variable exists | `key: "VAR_NAME"` |
 | `file_exists` | Check if file exists | `path: "/path/to/file"` |
 
