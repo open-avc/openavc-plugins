@@ -401,6 +401,8 @@ sub_id = await api.state_subscribe("device.*.power", on_power_change)
 await api.state_unsubscribe(sub_id)
 ```
 
+**Slow callbacks:** a callback that takes longer than a key takes to change is given every change while it is less than a second behind, then only the newest value. When it goes on skipping for 10 seconds, the plugin's page says it can't keep up with that key. Up to 25 runs of one callback go at once. A callback still running when the plugin stops is cancelled after `stop()` returns, and nothing the plugin writes from then on is stored.
+
 **State value constraints:** Values must be flat primitives only: `str`, `int`, `float`, `bool`, `None`. No lists, dicts, or nested objects.
 
 **State key namespaces:**
