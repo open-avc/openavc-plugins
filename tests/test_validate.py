@@ -764,6 +764,14 @@ def test_a_surface_layout_is_refused_in_openavcs_words(tmp_path):
         "layout does not have"], [])
 
 
+def test_a_surface_layout_naming_state_that_is_not_the_plugins_is_refused(tmp_path):
+    layout = {**_MATRIX, "rows_state_pattern": "device.*.name"}
+    src = _source_with(repr(GOOD_INFO), body=f"    SURFACE_LAYOUT = {layout!r}\n")
+    assert _check_dir(_plugin(tmp_path, source=src)) == ([
+        "acme_widget_plugin.py: SURFACE_LAYOUT 'rows_state_pattern' must name the plugin's own "
+        "state (plugin.acme_widget.*), not 'device.*.name'"], [])
+
+
 def test_a_surface_layout_built_at_runtime_is_a_warning(tmp_path):
     src = _source_with(repr(GOOD_INFO), body="    SURFACE_LAYOUT = {'type': 'grid', 'rows': rows()}\n")
     assert _check_dir(_plugin(tmp_path, source=src)) == ([], [_BUILT + "SURFACE_LAYOUT"])

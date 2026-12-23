@@ -793,7 +793,7 @@ parameter is handed why the platform is stopping the plugin:
 | `not_in_project` | The project no longer lists the plugin: its settings were removed from the project, or a project was loaded that does not have it. |
 | `removed` | The plugin is being uninstalled while it runs. A plugin the project has switched on must be switched off before it can be uninstalled, so most plugins hear `switched_off` first and are not running when they are removed. |
 | `settings` | The plugin is being restarted to take new settings. `start()` follows. |
-| `update` | A new version of the plugin is being installed. |
+| `update` | A new version of the plugin is being installed. The new version's `start()` follows; when it does not start, the previous version is put back and its `start()` runs again. |
 | `server_stopping` | The server is stopping or restarting. |
 | `failures` | The platform stopped the plugin after 10 consecutive callback failures (6.5). |
 | `start_failed` | The plugin's own `start()` raised or timed out. |
@@ -1593,10 +1593,11 @@ SURFACE_LAYOUT = {
 - **Rows and columns.** `*` matches any run of characters, anywhere in the pattern; the text it matched is the row's or column's token (`amp_01.1`), which a click sends back. Each key's value is the name the matrix heads that row or column with (`"Amp 1 / L"`, `"Mic 1 / 01"`; the token when it is blank), and a column's value is also the name its source is routed by.
 - **The route.** Publish one route key per row, `route_state_pattern` with `{row}` replaced by the row's token, whose value names the source routed to it in the same words as that source's column value, and `""` when nothing is routed. A crosspoint draws routed when the two name the same source.
 - **`route_match`.** `"exact"` (the default) compares the two values apart from case and the spaces at either end, so `"Stagebox / 01"` and `"Laptop / 01"` are two sources. `"port"` also matches two values that name one port number (`"IN2"` and `2`), for sources a device numbers.
+- **Your own keys only.** All three patterns must start with `plugin.<plugin_id>.`. OpenAVC leaves off one that does not, so the matrix has no rows, no columns or no routes to draw. To show a device's or a variable's value, publish it as one of the plugin's own keys.
 - **Clicks.** A click on an unrouted crosspoint emits the `route` context action, and on a routed one `unroute`, each with `{"row": <row token>, "col": <column token>}`.
 - **Presets.** `"presets": True` adds a toolbar that saves, recalls, updates and deletes named routing snapshots in `config["_presets"]`, through the `save_preset`, `recall_preset`, `update_preset` and `delete_preset` context actions. Publish `plugin.<id>.active_preset` and `plugin.<id>.preset_dirty` so the toolbar shows which one is recalled and whether the routes moved since.
 
-`validate.py` refuses a layout the Programmer cannot draw as written: an unknown `type`, a field that layout type does not have, a matrix missing a pattern or its route key, or a value of the wrong kind. OpenAVC still starts such a plugin; only its surface is affected.
+`validate.py` refuses a layout the Programmer cannot draw as written: an unknown `type`, a field that layout type does not have, a matrix missing a pattern or its route key, a pattern outside the plugin's own state, or a value of the wrong kind. OpenAVC still starts such a plugin; only its surface is affected.
 
 See the Dante plugin (`integrations/dante/`) for a working matrix.
 

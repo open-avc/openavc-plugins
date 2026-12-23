@@ -392,7 +392,7 @@ def validate_plugin_dir(plugin_path, result):
     judge(declared, file_name, result)
     _check_extension_entries(declared, file_name, result)
     layout = read_attribute(content, declared.class_name, "SURFACE_LAYOUT")
-    _check_surface_layout(layout, file_name, result)
+    _check_surface_layout(layout, declared, file_name, result)
     unread = declared.unread + (("SURFACE_LAYOUT",) if layout is rules.UNREAD else ())
     if unread:
         result.warn(f"{file_name}: not checked, because the source builds it when the "
@@ -418,13 +418,13 @@ def _check_extension_entries(declared, file_name, result):
         result.error(f"{file_name}: EXTENSIONS {problem}")
 
 
-def _check_surface_layout(layout, file_name, result):
+def _check_surface_layout(layout, declared, file_name, result):
     """The SURFACE_LAYOUT the Programmer draws, by OpenAVC's rule for it.
     OpenAVC starts a plugin whose layout it cannot draw, so this is the check
     that refuses one."""
     if layout is rules.UNREAD:
         return
-    problem = rules.surface_layout_problem(layout)
+    problem = rules.surface_layout_problem(layout, declared.info.get("id", ""))
     if problem is not None:
         result.error(f"{file_name}: {problem}")
 

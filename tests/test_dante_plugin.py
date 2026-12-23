@@ -1146,4 +1146,4 @@ def test_the_matrix_draws_each_route_on_its_own_crosspoint():
 def test_the_surface_layout_is_one_the_programmer_draws():
     from openavc.core.plugin_extension_rules import surface_layout_problem
 
-    assert surface_layout_problem(dante_plugin.SURFACE_LAYOUT) is None
+    assert surface_layout_problem(dante_plugin.SURFACE_LAYOUT, "dante") is None

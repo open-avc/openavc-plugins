@@ -75,4 +75,4 @@ def test_every_surface_layout_is_one_the_programmer_draws(folder, imported):
     """Held on the imported class, so a layout the source builds when the
     plugin runs (which validate.py can only warn about) is checked too."""
     cls = imported(folder)
-    assert surface_layout_problem(getattr(cls, "SURFACE_LAYOUT", None)) is None
+    assert surface_layout_problem(getattr(cls, "SURFACE_LAYOUT", None), cls.PLUGIN_INFO["id"]) is None
