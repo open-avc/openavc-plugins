@@ -1473,7 +1473,7 @@ Apply the theme variables from `openavc:init` and again from each `openavc:theme
 
 **Messages sent by iframe:**
 
-All outbound messages use `type: "openavc:action"` (with an `action` field selecting the operation) or `type: "openavc:navigate"`.
+Commands, state writes and macros use `type: "openavc:action"`, with an `action` field selecting the operation. Changing pages and saying somebody is there have types of their own.
 
 | Type | `action` | Purpose | Payload |
 |------|----------|---------|---------|
@@ -1481,6 +1481,17 @@ All outbound messages use `type: "openavc:action"` (with an `action` field selec
 | `openavc:action` | `state.set` | Write a state value | `{key, value}` |
 | `openavc:action` | `macro.run` | Run a macro | `{macro}` |
 | `openavc:navigate` | — | Navigate to a page | `{page}` |
+| `openavc:activity` | — | Say somebody is using the element | — |
+
+**Somebody using your element keeps the panel awake.** In OpenAVC releases after 0.42.1, a tap, a click or a key inside the element resets the panel's idle timer and a Remote Access session's idle clock, with nothing to send. Send `openavc:activity` for what the panel cannot see: scrolling, or a drag held for more than a few seconds. On 0.42.1 and earlier, and in a tablet browser too old to report a tap, only a message from the element counts (any message), so an element whose controls send the panel nothing, such as buttons that only call the plugin's own routes, sends it on `pointerdown` too:
+
+```javascript
+document.addEventListener("pointerdown", () => {
+    window.parent.postMessage({ type: "openavc:activity" }, "*");
+});
+```
+
+A message counts only while the element has the focus, which it gets from a tap inside it and loses to a tap anywhere else, so an element nobody is touching cannot hold a panel awake.
 
 **This bridge is gated by the element's grant, not by your plugin's `capabilities`.** Whoever places your element on a page ticks the devices and variables it may reach, plus switches for running a macro and changing pages ("Can reach" in the UI Builder properties panel). Your declared `capabilities` still gate the server-side PluginAPI; they have no effect here.
 
