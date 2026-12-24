@@ -561,6 +561,13 @@ api.register_router(router)
 # but finite and changes nothing about who may reach the route.
 #     api.register_router(router, panel_paths=[...], media_paths=["GET /hls/*"])
 
+# HTTP routes only. A WebSocket route on this router raises ValueError at
+# registration, so the plugin does not start (OpenAVC releases after 0.42.1;
+# earlier ones mounted it and then refused every connection). For live values,
+# publish state with api.state_set() and read openavc:state in the page. For a
+# WebSocket, use register_guest_router below and check who is connecting in the
+# route itself.
+
 # Proxy an incoming request to another URL (requires: http_endpoints)
 # Forwards method, body, query, and headers; refuses internal/loopback hosts
 # unless allow_internal=True (explicit opt-in for a plugin's own localhost
